@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Piopiotahi — Milford Sound Drone</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0a1a1c;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#eef6f4}
+  /* Stage: the whole game lives in here. The iOS webview holds portrait
+     and ignores orientation lock, so in portrait on a touch device the stage
+     is rotated 90deg (sized viewport-height x viewport-width): turning the
+     phone sideways then gives full-screen landscape. In a landscape viewport
+     the stage renders normally. Safe-area vars are remapped to the stage's
+     own edges in rotated mode. */
+  #stage{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;background:#0a1a1c;
+    --sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);
+    --sab:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));--sal:env(safe-area-inset-left,0px)}
+  body.rotated #stage{left:50%;top:50%;width:100vh;height:100vw;width:100dvh;height:100dvw;
+    transform:translate(-50%,-50%) rotate(90deg);
+    --sat:env(safe-area-inset-right,0px);
+    --sar:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+    --sab:env(safe-area-inset-left,0px);--sal:env(safe-area-inset-top,0px)}
+  /* Pre-JS paint: same rotation straight from CSS so the overlay never
+     flashes portrait before the game script runs. */
+  @media (orientation:portrait) and (pointer:coarse){
+    body:not(.force-normal):not(.rotated) #stage{left:50%;top:50%;width:100vh;height:100vw;width:100dvh;height:100dvw;
+      transform:translate(-50%,-50%) rotate(90deg);
+      --sat:env(safe-area-inset-right,0px);
+      --sar:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+      --sab:env(safe-area-inset-left,0px);--sal:env(safe-area-inset-top,0px)}
+  }
+  #scene{position:absolute;inset:0;touch-action:none}
+  canvas{display:block}
+  .hud{position:absolute;z-index:5;pointer-events:none}
+  #topbar{top:calc(var(--sat) + 10px);left:calc(var(--sal) + 12px);right:calc(var(--sar) + 12px);display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .panel{background:rgba(6,22,24,.55);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 14px}
+  #title{font-size:15px;font-weight:700;letter-spacing:.14em}
+  #subtitle{font-size:11px;opacity:.75;letter-spacing:.08em;margin-top:2px}
+  #telemetry{text-align:right;font-variant-numeric:tabular-nums}
+  #speed{font-size:22px;font-weight:700;line-height:1}
+  #speed small{font-size:11px;font-weight:500;opacity:.7}
+  #altcompass{font-size:11px;opacity:.85;margin-top:4px;letter-spacing:.06em}
+  #checklist{top:calc(var(--sat) + 92px);left:calc(var(--sal) + 12px);font-size:12px;line-height:1.85;min-width:168px}
+  #checklist h3{font-size:10px;letter-spacing:.22em;opacity:.7;margin-bottom:2px}
+  #checklist .done{opacity:.55;text-decoration:line-through}
+  #checklist .tick{display:inline-block;width:16px;color:#7fe3c0}
+  #toast{top:18%;left:50%;transform:translateX(-50%) translateY(-8px);text-align:center;opacity:0;transition:opacity .5s,transform .5s}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #toast .name{font-size:30px;font-weight:800;letter-spacing:.06em;text-shadow:0 2px 18px rgba(0,0,0,.55)}
+  #toast .sub{font-size:13px;opacity:.9;text-shadow:0 1px 10px rgba(0,0,0,.6);margin-top:2px}
+  #buttons{bottom:calc(var(--sab) + 14px);left:50%;transform:translateX(-50%);display:flex;flex-wrap:nowrap;gap:8px;pointer-events:auto;max-width:calc(100% - var(--sal) - var(--sar) - 16px)}
+  .btn{background:rgba(6,22,24,.6);border:1px solid rgba(255,255,255,.2);color:#eef6f4;border-radius:999px;padding:9px 16px;font-size:12px;font-weight:600;letter-spacing:.08em;cursor:pointer;backdrop-filter:blur(8px);white-space:nowrap;flex:0 0 auto}
+  .btn:active{background:rgba(38,90,86,.75)}
+  #rotatebtn{position:absolute;z-index:20;top:calc(var(--sat) + 10px);left:50%;transform:translateX(-50%);background:rgba(6,22,24,.55);border:1px solid rgba(255,255,255,.22);color:#eef6f4;border-radius:999px;padding:7px 13px;font-size:11px;font-weight:700;letter-spacing:.12em;cursor:pointer;backdrop-filter:blur(8px);white-space:nowrap}
+  #rotatebtn:active{background:rgba(38,90,86,.75)}
+  body.flying #rotatebtn{opacity:.55}
+  body:not(.flying) .stick,body:not(.flying) #buttons{display:none}
+  .stick{position:absolute;bottom:calc(var(--sab) + 64px);width:124px;height:124px;border-radius:24px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22);z-index:6;touch-action:none;backdrop-filter:blur(4px)}
+  .stick::before,.stick::after{content:"";position:absolute;background:rgba(255,255,255,.13)}
+  .stick::before{left:50%;top:8px;bottom:8px;width:1px}
+  .stick::after{top:50%;left:8px;right:8px;height:1px}
+  .hovertick{position:absolute;left:6px;right:6px;top:53.2%;height:0;border-top:1px dashed rgba(127,227,192,.75);pointer-events:none}
+  .hovertick span{position:absolute;right:2px;top:-14px;font-size:8px;letter-spacing:.14em;color:#7fe3c0;opacity:.9}
+  #thrwrap{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:11px;letter-spacing:.06em}
+  #thrbar{position:relative;flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.16);min-width:74px}
+  #thrfill{position:absolute;left:0;top:0;bottom:0;width:45%;border-radius:3px;background:#7fe3c0}
+  #thrbar i{position:absolute;left:45%;top:-2px;bottom:-2px;width:1px;background:rgba(255,255,255,.85)}
+  #crash{top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;display:none;padding:24px 36px;pointer-events:auto;z-index:9}
+  #crash .big{font-size:28px;font-weight:800;letter-spacing:.08em}
+  #crash .small{font-size:13px;opacity:.85;margin:6px 0 14px}
+  #respawnbtn{background:#e8f4f0;color:#0a2a2c;border:none;border-radius:999px;padding:11px 34px;font-size:14px;font-weight:800;letter-spacing:.12em;cursor:pointer}
+  #stickL{left:calc(var(--sal) + 18px)}#stickR{right:calc(var(--sar) + 18px)}
+  .knob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:rgba(240,248,246,.88);transform:translate(-50%,-50%);box-shadow:0 4px 16px rgba(0,0,0,.4)}
+  .sticklabel{position:absolute;left:0;right:0;bottom:-20px;text-align:center;font-size:9px;letter-spacing:.18em;opacity:.65;white-space:nowrap}
+  #overlay{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 calc(var(--sar) + 24px) calc(var(--sab) + 44px) calc(var(--sal) + 24px);background:linear-gradient(to top,rgba(4,18,20,.72),rgba(4,18,20,0) 55%);text-align:center}
+  #turnhint{display:none;color:#7fe3c0}
+  body.rotated #turnhint{display:block}
+  #overlay h1{font-size:44px;font-weight:800;letter-spacing:.1em;text-shadow:0 3px 24px rgba(0,0,0,.6)}
+  #overlay h2{font-size:14px;font-weight:600;letter-spacing:.34em;opacity:.9;margin:4px 0 14px}
+  #overlay p{font-size:13.5px;line-height:1.65;max-width:520px;opacity:.94;text-shadow:0 1px 10px rgba(0,0,0,.7)}
+  #flybtn{margin-top:20px;background:#e8f4f0;color:#0a2a2c;border:none;border-radius:999px;padding:15px 46px;font-size:16px;font-weight:800;letter-spacing:.14em;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+  #complete{top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;display:none;padding:26px 38px}
+  #complete .big{font-size:30px;font-weight:800;letter-spacing:.08em}
+  #complete .small{font-size:13px;opacity:.85;margin-top:6px}
+  @media (max-width:560px){
+    /* Narrow unrotated portrait: drop ROTATE below the top bar so it
+       doesn't sit on the title panel. Rotated stage is wide; untouched. */
+    body:not(.rotated) #rotatebtn{top:calc(var(--sat) + 66px)}
+  }
+  @media (max-width:900px),(max-height:500px){
+    #checklist{display:none}
+    #overlay h1{font-size:30px}
+    #overlay p{font-size:12.5px;line-height:1.5}
+    #overlay{padding-bottom:calc(var(--sab) + 22px)}
+    #flybtn{margin-top:14px;padding:12px 38px}
+    .btn{padding:8px 12px;font-size:11px}
+    #toast .name{font-size:23px}
+    .stick{width:108px;height:108px;bottom:calc(var(--sab) + 58px)}
+  }
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+</head>
+<body>
+<div id="stage">
+<div id="scene"></div>
+<div class="hud" id="topbar">
+  <div class="panel"><div id="title">Piopiotahi</div><div id="subtitle">MILFORD SOUND · FIORDLAND</div></div>
+  <div class="panel" id="telemetry"><div id="speed">0 <small>km/h</small></div><div id="altcompass">ALT 0 m · N · ACRO</div>
+  <div id="thrwrap"><span>THR</span><div id="thrbar"><div id="thrfill"></div><i></i></div><span id="thrpct">45%</span></div></div>
+</div>
+<div class="hud panel" id="checklist"><h3>LANDMARKS</h3><div id="checkitems"></div></div>
+<div class="hud" id="toast"><div class="name" id="toastname"></div><div class="sub" id="toastsub"></div></div>
+<div class="hud panel" id="complete"><div class="big">Fiord complete</div><div class="small">Every landmark visited. The sound is yours — keep flying.</div></div>
+<div class="stick" id="stickL"><div class="hovertick"><span>HOVER</span></div><div class="knob" id="knobL"></div><div class="sticklabel">THROTTLE · YAW</div></div>
+<div class="stick" id="stickR"><div class="knob" id="knobR"></div><div class="sticklabel">PITCH · ROLL</div></div>
+<div class="hud" id="buttons">
+  <button class="btn" id="cambtn">CAMERA · CHASE</button>
+  <button class="btn" id="modebtn">MODE · ACRO</button>
+  <button class="btn" id="resetbtn">RESET</button>
+</div>
+<div class="hud panel" id="crash"><div class="big">Crashed</div><div class="small">Motors stopped. Recover level, back at hover throttle.</div><button id="respawnbtn" type="button">RESPAWN</button></div>
+<button id="rotatebtn" type="button" aria-label="Rotate screen">ROTATE</button>
+<div id="overlay">
+  <h1>Piopiotahi</h1>
+  <h2>MILFORD SOUND DRONE</h2>
+  <p>Real FPV <b>acro</b> over a Fiordland fjord — sheer forested cliffs, waterfalls,
+     mist, and Mitre Peak at the end of the water. Visit all six landmarks.</p>
+  <p style="margin-top:10px">Sticks command <b>rotation rate</b>: release and the drone holds its attitude —
+     no auto-level. <b>Left stick</b> throttle is <b>sticky</b> (hover ≈ 45%) + yaw ·
+     <b>Right stick</b> pitch + roll. Lean without adding throttle and you sink, like real life.<br>
+     Drag to orbit camera · pinch or scroll to zoom<br>
+     Desktop: <b>W A S D</b> pitch/roll · <b>R / F</b> throttle ratchet · <b>Q / E</b> yaw ·
+     <b>C</b> camera · <b>M</b> acro/angle · <b>X</b> reset</p>
+  <p id="turnhint" style="margin-top:10px"><b>Turn your phone sideways</b> for full-screen landscape.</p>
+  <button id="flybtn">ARM · TAKE OFF</button>
+</div>
+</div><!-- /stage -->
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ================= orientation / stage =================
+   The iOS webview holds portrait and iOS ignores
+   screen.orientation.lock, so in a portrait viewport on a touch device the
+   whole stage is rotated 90deg (see CSS): turning the phone sideways gives
+   full-screen landscape. Landscape viewports render normally. Pointer
+   coordinates arrive in unrotated viewport space, so every touch delta is
+   remapped into stage space with localDelta() — thumbs move the sticks and
+   camera in the direction they physically move once the phone is turned. */
+const stageEl=document.getElementById('stage');
+const coarsePointer=()=>!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+let rotateOverride=null; // null = auto, true = force rotated, false = force normal
+let rotated=false,stageW=innerWidth,stageH=innerHeight;
+let renderer=null,camera=null;
+function shouldRotate(){
+  if(rotateOverride!==null)return rotateOverride;
+  return coarsePointer()&&innerHeight>innerWidth;
+}
+function applyLayout(){
+  rotated=shouldRotate();
+  stageW=rotated?innerHeight:innerWidth;
+  stageH=rotated?innerWidth:innerHeight;
+  document.body.classList.toggle('rotated',rotated);
+  document.body.classList.toggle('force-normal',rotateOverride===false);
+  stageEl.style.width=stageW+'px';
+  stageEl.style.height=stageH+'px';
+  if(renderer&&camera){
+    camera.aspect=stageW/stageH;camera.updateProjectionMatrix();
+    renderer.setSize(stageW,stageH);
+  }
+}
+/* Viewport-space delta -> stage-space delta. Rotated stage is turned 90deg
+   clockwise, so stage-right is viewport-down and stage-down is viewport-left:
+   (dvx,dvy) -> (dvy,-dvx). Pinch distance is rotation-invariant. */
+function localDelta(dvx,dvy){return rotated?[dvy,-dvx]:[dvx,dvy];}
+let lastPortrait=innerHeight>innerWidth,layoutT1=0,layoutT2=0;
+function checkLayout(){
+  const p=innerHeight>innerWidth;
+  if(p!==lastPortrait){lastPortrait=p;rotateOverride=null;} // real flip: back to auto
+  applyLayout();
+}
+function scheduleLayout(){
+  checkLayout();
+  clearTimeout(layoutT1);clearTimeout(layoutT2);
+  layoutT1=setTimeout(checkLayout,60);   // iOS reports new size late
+  layoutT2=setTimeout(checkLayout,320);
+}
+addEventListener('resize',scheduleLayout);
+addEventListener('orientationchange',scheduleLayout);
+if(window.visualViewport)visualViewport.addEventListener('resize',scheduleLayout);
+document.getElementById('rotatebtn').addEventListener('click',()=>{
+  rotateOverride=!rotated;applyLayout();
+});
+applyLayout();
+
+/* ================= world shape (meters) ================= */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
+function hash(x,z){const s=Math.sin(x*127.1+z*311.7)*43758.5453;return s-Math.floor(s);}
+function vnoise(x,z){const xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi;
+  const u=xf*xf*(3-2*xf),v=zf*zf*(3-2*zf);
+  return hash(xi,zi)*(1-u)*(1-v)+hash(xi+1,zi)*u*(1-v)+hash(xi,zi+1)*(1-u)*v+hash(xi+1,zi+1)*u*v;}
+function fbm(x,z){return vnoise(x,z)*0.55+vnoise(x*2.13+7,z*2.13+3)*0.28+vnoise(x*4.7+13,z*4.7+9)*0.17;}
+
+const fjordX = z => 240*Math.sin(z*0.00045) + 130*Math.sin(z*0.0011+1.2);
+const fjordHalf = z => 300 + 85*Math.sin(z*0.0007+2.0);
+const PEAKS=[
+  {x:-980,z:-1700,h:1520,r:980},
+  {x:1500,z:-2500,h:1350,r:1100},
+  {x:-1900,z:-2600,h:1450,r:1200},
+  {x:2300,z:-900,h:1050,r:1000},
+  {x:-2400,z:-500,h:980,r:1050},
+  {x:2100,z:900,h:860,r:950},
+  {x:-2200,z:1300,h:820,r:950},
+  {x:600,z:-3200,h:1500,r:1300},
+];
+function terrainH(x,z){
+  const d=Math.abs(x-fjordX(z)), w=fjordHalf(z), t=Math.max(0,d-w);
+  let h=-30 + 30*smooth(-60,90,t);
+  h += 980*Math.pow(1-Math.exp(-t/680),1.35);
+  h += (fbm(x*0.0016,z*0.0016)-0.5)*2*(40+t*0.16)*smooth(0,320,t);
+  h += (fbm(x*0.008,z*0.008)-0.5)*36*smooth(20,260,t);
+  for(const p of PEAKS){const dx=x-p.x,dz=z-p.z,dist=Math.hypot(dx,dz);
+    if(dist<p.r) h+=p.h*Math.pow(1-dist/p.r,1.65)*(0.92+0.16*fbm(x*0.004,z*0.004));}
+  h += 700*smooth(2500,3600,z);
+  h -= 420*smooth(-2500,-3600,z)*smooth(700,1600,d);
+  return h;
+}
+
+/* ================= renderer / scene ================= */
+renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+let pixelRatio=Math.min(devicePixelRatio||1,1.8);
+renderer.setPixelRatio(pixelRatio);
+renderer.setSize(stageW,stageH);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.12;
+document.getElementById('scene').appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+const FOG=new THREE.Color(0xc7dde6);
+scene.fog=new THREE.FogExp2(FOG,0.000155);
+camera=new THREE.PerspectiveCamera(58,stageW/stageH,0.1,16000);
+const SUN=new THREE.Vector3(-0.52,0.66,-0.42).normalize();
+const sunLight=new THREE.DirectionalLight(0xfff2dd,2.9);
+sunLight.position.copy(SUN).multiplyScalar(4000); scene.add(sunLight);
+scene.add(new THREE.HemisphereLight(0xbfe0ee,0x1d3a30,0.95));
+scene.add(new THREE.AmbientLight(0xffffff,0.18));
+
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(9000,32,18),new THREE.ShaderMaterial({
+  side:THREE.BackSide,depthWrite:false,fog:false,
+  uniforms:{sunDir:{value:SUN}},
+  vertexShader:`varying vec3 vDir;void main(){vDir=normalize(position);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`varying vec3 vDir;uniform vec3 sunDir;
+    void main(){float h=clamp(vDir.y,-0.08,1.0);
+      vec3 col=mix(vec3(0.83,0.89,0.91),vec3(0.30,0.56,0.80),pow(max(h,0.0),0.55));
+      col=mix(col,vec3(0.98,0.90,0.76),pow(max(dot(normalize(vec3(vDir.x,0.0,vDir.z)),normalize(vec3(sunDir.x,0.0,sunDir.z))),0.0),6.0)*(1.0-max(h,0.0))*0.55);
+      float s=max(dot(vDir,sunDir),0.0);
+      col+=vec3(1.0,0.93,0.80)*(pow(s,900.0)*3.2+pow(s,90.0)*0.55+pow(s,8.0)*0.16);
+      gl_FragColor=vec4(col,1.0);}`
+})));
+
+/* ================= terrain ================= */
+{
+  const SIZE=7600,SEG=200;
+  const geo=new THREE.PlaneGeometry(SIZE,SIZE,SEG,SEG);
+  geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++) pos.setY(i,terrainH(pos.getX(i),pos.getZ(i)));
+  geo.computeVertexNormals();
+  const nor=geo.attributes.normal, colors=new Float32Array(pos.count*3);
+  const cDeep=new THREE.Color(0x16382f),cShore=new THREE.Color(0x6b6257),
+        cForestA=new THREE.Color(0x12331d),cForestB=new THREE.Color(0x2a6136),
+        cHigh=new THREE.Color(0x3d5643),cRock=new THREE.Color(0x777d80),
+        cRockD=new THREE.Color(0x4c5257),cSnow=new THREE.Color(0xeef4f8),tmp=new THREE.Color();
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),ny=nor.getY(i);
+    const n=fbm(x*0.01,z*0.01), n2=fbm(x*0.0018+40,z*0.0018);
+    tmp.copy(cForestA).lerp(cForestB,n).lerp(cHigh,smooth(420,900,y)*0.7);
+    tmp.lerp(cRock,smooth(0.62,0.38,ny)*0.8);
+    tmp.lerp(cRockD,smooth(0.42,0.22,ny)*0.8);
+    tmp.lerp(cShore,smooth(14,2,y)*smooth(0.35,0.75,ny));
+    tmp.lerp(cDeep,smooth(1,-16,y));
+    const snowLine=1040+260*(n2-0.5);
+    tmp.lerp(cSnow,smooth(snowLine,snowLine+220,y)*smooth(0.42,0.72,ny));
+    const shade=0.92+0.16*n;
+    colors[i*3]=tmp.r*shade;colors[i*3+1]=tmp.g*shade;colors[i*3+2]=tmp.b*shade;
+  }
+  geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  scene.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.96,metalness:0})));
+}
+
+/* ================= water ================= */
+const waterUniforms={
+  uTime:{value:0},uSun:{value:SUN},
+  uDeep:{value:new THREE.Color(0x06302b)},uShallow:{value:new THREE.Color(0x14584c)},
+  uSky:{value:new THREE.Color(0x8fc3d4)},uFog:{value:FOG},uFogD:{value:0.000155},
+  uCam:{value:camera.position}
+};
+{
+  const geo=new THREE.PlaneGeometry(9000,9000,64,64); geo.rotateX(-Math.PI/2);
+  const mat=new THREE.ShaderMaterial({transparent:true,uniforms:waterUniforms,
+    vertexShader:`uniform float uTime;varying vec3 vW;
+      void main(){vec4 wp=modelMatrix*vec4(position,1.0);
+        wp.y+=sin(wp.x*0.05+uTime*1.1)*0.14+sin(wp.z*0.043-uTime*0.9)*0.14;
+        vW=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}`,
+    fragmentShader:`uniform float uTime;uniform vec3 uSun,uDeep,uShallow,uSky,uFog,uCam;uniform float uFogD;
+      varying vec3 vW;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.0-2.0*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}
+      float fjordX(float z){return 240.0*sin(z*0.00045)+130.0*sin(z*0.0011+1.2);}
+      float fjordHalf(float z){return 300.0+85.0*sin(z*0.0007+2.0);}
+      void main(){
+        vec2 p=vW.xz;
+        float e=1.6;
+        float h0=noise(p*0.11+uTime*0.55)+noise(p*0.035-uTime*0.28)*1.6+noise(p*0.42+uTime*1.15)*0.35;
+        float hx=noise((p+vec2(e,0.))*0.11+uTime*0.55)+noise((p+vec2(e,0.))*0.035-uTime*0.28)*1.6+noise((p+vec2(e,0.))*0.42+uTime*1.15)*0.35;
+        float hz=noise((p+vec2(0.,e))*0.11+uTime*0.55)+noise((p+vec2(0.,e))*0.035-uTime*0.28)*1.6+noise((p+vec2(0.,e))*0.42+uTime*1.15)*0.35;
+        vec3 N=normalize(vec3((h0-hx)*0.55,1.0,(h0-hz)*0.55));
+        vec3 V=normalize(uCam-vW);
+        float fres=pow(1.0-max(dot(N,V),0.0),3.0);
+        float d=abs(vW.x-fjordX(vW.z)), w=fjordHalf(vW.z);
+        vec3 col=mix(uDeep,uShallow,smoothstep(w,w-190.0,d)*0.45+noise(p*0.008)*0.18);
+        col=mix(col,uSky,0.10+fres*0.52);
+        vec3 H=normalize(V+uSun);
+        float spec=pow(max(dot(N,H),0.0),340.0)*2.6;
+        float glint=pow(max(dot(N,H),0.0),60.0)*noise(p*1.4+uTime*2.2)*0.9;
+        col+=vec3(1.0,0.95,0.85)*(spec+glint);
+        float foamBand=smoothstep(26.0,4.0,abs(d-w-6.0));
+        float foam=foamBand*smoothstep(0.45,0.85,noise(p*0.55+uTime*0.7));
+        col=mix(col,vec3(0.95,0.99,0.98),foam*0.42);
+        float dist=length(uCam-vW);
+        float f=1.0-exp(-uFogD*uFogD*dist*dist);
+        col=mix(col,uFog,clamp(f,0.0,1.0));
+        gl_FragColor=vec4(col,0.94);
+      }`});
+  scene.add(new THREE.Mesh(geo,mat));
+}
+
+/* ================= trees + rocks ================= */
+function mergeGeos(parts){
+  let vTotal=0,iTotal=0;
+  for(const p of parts){vTotal+=p.geo.attributes.position.count;iTotal+=p.geo.index.count;}
+  const pos=new Float32Array(vTotal*3),nor=new Float32Array(vTotal*3),
+        col=new Float32Array(vTotal*3),idx=new Uint32Array(iTotal);
+  let vo=0,io=0;const nm=new THREE.Matrix3(),v=new THREE.Vector3();
+  for(const p of parts){
+    const g=p.geo.clone().applyMatrix4(p.matrix);
+    nm.getNormalMatrix(p.matrix);
+    pos.set(g.attributes.position.array,vo*3);
+    const n=g.attributes.normal;
+    for(let i=0;i<n.count;i++){v.fromBufferAttribute(n,i).applyMatrix3(nm).normalize();
+      nor[(vo+i)*3]=v.x;nor[(vo+i)*3+1]=v.y;nor[(vo+i)*3+2]=v.z;
+      col[(vo+i)*3]=p.color.r;col[(vo+i)*3+1]=p.color.g;col[(vo+i)*3+2]=p.color.b;}
+    const gi=g.index.array;
+    for(let i=0;i<gi.length;i++) idx[io+i]=gi[i]+vo;
+    vo+=g.attributes.position.count;io+=gi.length;
+  }
+  const out=new THREE.BufferGeometry();
+  out.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  out.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+  out.setAttribute('color',new THREE.BufferAttribute(col,3));
+  out.setIndex(new THREE.BufferAttribute(idx,1));
+  return out;
+}
+const M4=(x,y,z,s=1,ry=0)=>new THREE.Matrix4().compose(
+  new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,ry,0)),
+  new THREE.Vector3(s,s,s));
+{
+  const treeGeo=mergeGeos([
+    {geo:new THREE.CylinderGeometry(0.14,0.24,2.6,5),color:new THREE.Color(0x4a3826),matrix:M4(0,1.3,0)},
+    {geo:new THREE.ConeGeometry(2.5,4.6,6),color:new THREE.Color(0x1c4a2a),matrix:M4(0,4.4,0)},
+    {geo:new THREE.ConeGeometry(1.9,3.8,6),color:new THREE.Color(0x245c33),matrix:M4(0,6.6,0)},
+    {geo:new THREE.ConeGeometry(1.25,3.0,6),color:new THREE.Color(0x2e6b3c),matrix:M4(0,8.6,0)},
+  ]);
+  const COUNT=7200;
+  const trees=new THREE.InstancedMesh(treeGeo,
+    new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.95}),COUNT);
+  const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),c=new THREE.Color();
+  let placed=0,guard=0;
+  while(placed<COUNT&&guard++<COUNT*14){
+    const z=(Math.random()-0.5)*6800;
+    const x=Math.random()<0.78
+      ? fjordX(z)+(Math.random()<0.5?-1:1)*(fjordHalf(z)+Math.pow(Math.random(),1.6)*1700)
+      : (Math.random()-0.5)*6800;
+    const h=terrainH(x,z);
+    if(h<3||h>720) continue;
+    const slope=Math.abs(terrainH(x+9,z)-h)+Math.abs(terrainH(x,z+9)-h);
+    if(slope>21) continue;
+    if(fbm(x*0.004+9,z*0.004)<0.30) continue;
+    const s=1.15+Math.random()*1.6;
+    e.set((Math.random()-0.5)*0.07,Math.random()*Math.PI*2,(Math.random()-0.5)*0.07);
+    q.setFromEuler(e);
+    m.compose(new THREE.Vector3(x,h-0.4,z),q,new THREE.Vector3(s,s*(0.9+Math.random()*0.5),s));
+    trees.setMatrixAt(placed,m);
+    c.setHSL(0.33+Math.random()*0.05,0.42,0.5+Math.random()*0.35);
+    trees.setColorAt(placed,c);
+    placed++;
+  }
+  trees.count=placed; trees.instanceMatrix.needsUpdate=true;
+  if(trees.instanceColor)trees.instanceColor.needsUpdate=true;
+  scene.add(trees);
+
+  const rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),
+    new THREE.MeshStandardMaterial({color:0x6d7276,roughness:1,flatShading:true}),420);
+  let rp=0;guard=0;
+  while(rp<420&&guard++<9000){
+    const z=(Math.random()-0.5)*5600,side=Math.random()<0.5?-1:1;
+    const x=fjordX(z)+side*(fjordHalf(z)+(Math.random()-0.35)*60);
+    const h=terrainH(x,z); if(h<-6||h>26) continue;
+    const s=1.2+Math.random()*4.2;
+    e.set(Math.random()*3,Math.random()*3,Math.random()*3);q.setFromEuler(e);
+    m.compose(new THREE.Vector3(x,Math.max(h,-1)+s*0.25,z),q,new THREE.Vector3(s,s*0.75,s));
+    rocks.setMatrixAt(rp++,m);
+  }
+  rocks.count=rp;rocks.instanceMatrix.needsUpdate=true;scene.add(rocks);
+}
+
+/* ================= waterfalls, mist, clouds ================= */
+function radialTexture(){
+  const cv=document.createElement('canvas');cv.width=cv.height=128;
+  const g=cv.getContext('2d'),gr=g.createRadialGradient(64,64,4,64,64,64);
+  gr.addColorStop(0,'rgba(255,255,255,0.85)');gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr;g.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(cv);
+}
+const softTex=radialTexture();
+const fallsMats=[];
+function waterfall(x,z,height,width,faceAngle){
+  const geo=new THREE.PlaneGeometry(width,height,1,24);
+  const p=geo.attributes.position;
+  for(let i=0;i<p.count;i++){const t=(p.getY(i)/height)+0.5;p.setZ(i,-Math.pow(t,2)*85+Math.pow(1-t,2)*12);}
+  const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    uniforms:{uTime:{value:0}},
+    vertexShader:`varying vec2 vUv;void main(){vUv=uv;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+    fragmentShader:`uniform float uTime;varying vec2 vUv;
+      float hash(float n){return fract(sin(n)*43758.5453);}
+      void main(){
+        float streak=0.55+0.45*sin(vUv.x*140.0+hash(floor(vUv.x*46.0))*20.0);
+        float flow=0.6+0.4*sin((vUv.y*7.0+uTime*1.9)*6.2831+sin(vUv.x*60.0)*2.0);
+        float edge=smoothstep(0.0,0.22,vUv.x)*smoothstep(1.0,0.78,vUv.x);
+        float a=edge*streak*flow*(0.35+0.65*smoothstep(1.0,0.25,vUv.y))*smoothstep(1.0,0.92,vUv.y);
+        gl_FragColor=vec4(vec3(0.93,0.98,1.0),a*0.82);}`});
+  fallsMats.push(mat);
+  const mesh=new THREE.Mesh(geo,mat);
+  mesh.position.set(x,height/2-4,z);mesh.rotation.y=faceAngle;
+  scene.add(mesh);
+  const spray=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,transparent:true,opacity:0.5,depthWrite:false}));
+  spray.scale.set(width*3.4,54,1);spray.position.set(x,16,z);scene.add(spray);
+  const foam=new THREE.Mesh(new THREE.CircleGeometry(width*1.9,26),
+    new THREE.MeshBasicMaterial({map:softTex,transparent:true,opacity:0.55,depthWrite:false}));
+  foam.rotation.x=-Math.PI/2;foam.position.set(x,0.6,z);scene.add(foam);
+}
+const stirlingZ=-620, bowenZ=-1180;
+waterfall(fjordX(stirlingZ)+fjordHalf(stirlingZ)-6,stirlingZ,300,27,-Math.PI/2+0.25);
+waterfall(fjordX(bowenZ)-fjordHalf(bowenZ)+6,bowenZ,380,34,Math.PI/2-0.2);
+waterfall(fjordX(-350)-fjordHalf(-350)+4,-350,190,9,Math.PI/2);
+waterfall(fjordX(-2050)+fjordHalf(-2050)-4,-2050,240,11,-Math.PI/2);
+
+const mistSprites=[];
+for(let i=0;i<18;i++){
+  const z=2300-i*190+Math.random()*90;
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,transparent:true,
+    opacity:0.10+Math.random()*0.13,depthWrite:false,color:0xeaf4f6}));
+  s.scale.set(900+Math.random()*900,120+Math.random()*130,1);
+  s.position.set(fjordX(z)+(Math.random()-0.5)*260,120+Math.random()*260,z);
+  s.userData.drift=(Math.random()-0.5)*3;
+  mistSprites.push(s);scene.add(s);
+}
+for(let i=0;i<22;i++){
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,transparent:true,
+    opacity:0.35+Math.random()*0.3,depthWrite:false}));
+  s.scale.set(700+Math.random()*1100,150+Math.random()*170,1);
+  s.position.set((Math.random()-0.5)*8000,1150+Math.random()*650,(Math.random()-0.5)*8000);
+  s.userData.drift=2+Math.random()*4;
+  mistSprites.push(s);scene.add(s);
+}
+
+/* ================= ambient boat ================= */
+const boat=new THREE.Group();
+{
+  const white=new THREE.MeshStandardMaterial({color:0xf4f7f7,roughness:0.32,metalness:0.05});
+  const teal=new THREE.MeshStandardMaterial({color:0x14665e,roughness:0.4});
+  const dark=new THREE.MeshStandardMaterial({color:0x22282c,roughness:0.6});
+  const secs=14,across=[[-1,0.78],[-0.94,0.28],[-0.55,-0.18],[0,-0.34],[0.55,-0.18],[0.94,0.28],[1,0.78]];
+  const verts=[],idx=[];
+  for(let i=0;i<=secs;i++){
+    const t=i/secs, z=(t-0.5)*7.4;
+    const w=1.28*Math.pow(Math.sin(Math.PI*(0.14+0.72*t)),0.62)*(t>0.86?(1-(t-0.86)*5.4):1);
+    const rise=t>0.8?Math.pow((t-0.8)*3.4,2)*0.34:0;
+    for(const [ax,ay] of across) verts.push(ax*Math.max(w,0.03),ay+rise,z);
+  }
+  const A=across.length;
+  for(let i=0;i<secs;i++)for(let j=0;j<A-1;j++){
+    const a=i*A+j,b=a+A;idx.push(a,b,a+1,b,b+1,a+1);}
+  const hullGeo=new THREE.BufferGeometry();
+  hullGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+  hullGeo.setIndex(idx);hullGeo.computeVertexNormals();
+  boat.add(new THREE.Mesh(hullGeo,new THREE.MeshStandardMaterial({color:0xf4f7f7,roughness:0.3,side:THREE.DoubleSide})));
+  const stripe=new THREE.Mesh(new THREE.BoxGeometry(2.34,0.16,4.6),teal);
+  stripe.position.set(0,0.52,-0.7);boat.add(stripe);
+  const deck=new THREE.Mesh(new THREE.BoxGeometry(2.1,0.1,5.6),
+    new THREE.MeshStandardMaterial({color:0xd9e2e0,roughness:0.8}));
+  deck.position.set(0,0.72,-0.4);boat.add(deck);
+  const console_=new THREE.Mesh(new THREE.BoxGeometry(1.15,0.95,0.6),white);
+  console_.position.set(0,1.2,0.55);boat.add(console_);
+  const shield=new THREE.Mesh(new THREE.BoxGeometry(1.25,0.62,0.05),
+    new THREE.MeshPhysicalMaterial({color:0x9fd4e2,transparent:true,opacity:0.42,roughness:0.08}));
+  shield.position.set(0,1.82,0.82);shield.rotation.x=-0.32;boat.add(shield);
+  for(const sx of[-0.55,0.55]){
+    const seat=new THREE.Mesh(new THREE.BoxGeometry(0.85,0.55,0.8),
+      new THREE.MeshStandardMaterial({color:0x33555c,roughness:0.85}));
+    seat.position.set(sx,1.0,-0.75);boat.add(seat);
+  }
+  const motor=new THREE.Mesh(new THREE.BoxGeometry(0.55,1.05,0.42),dark);
+  motor.position.set(0,0.62,-3.85);boat.add(motor);
+  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,0.95,8),dark);
+  shaft.position.set(0,-0.1,-3.92);boat.add(shaft);
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.21,0.62,4,10),
+    new THREE.MeshStandardMaterial({color:0x274b63,roughness:0.9}));
+  body.position.set(0.28,1.55,-0.15);boat.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.17,14,12),
+    new THREE.MeshStandardMaterial({color:0xc99b78,roughness:0.75}));
+  head.position.set(0.28,2.18,-0.15);boat.add(head);
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.2,0.1,14),
+    new THREE.MeshStandardMaterial({color:0xe8e4da,roughness:0.9}));
+  cap.position.set(0.28,2.33,-0.15);boat.add(cap);
+  scene.add(boat);
+}
+const WAKE_N=90,wakePts=[];
+const wakeGeo=new THREE.BufferGeometry();
+wakeGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(WAKE_N*2*3),3));
+wakeGeo.setAttribute('aA',new THREE.BufferAttribute(new Float32Array(WAKE_N*2),1));
+{
+  const idx=[];for(let i=0;i<WAKE_N-1;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
+  wakeGeo.setIndex(idx);
+}
+const wake=new THREE.Mesh(wakeGeo,new THREE.ShaderMaterial({transparent:true,depthWrite:false,
+  vertexShader:`attribute float aA;varying float vA;
+    void main(){vA=aA;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`varying float vA;void main(){gl_FragColor=vec4(0.95,0.99,0.98,vA);}`}));
+wake.frustumCulled=false;scene.add(wake);
+
+/* ================= drone ================= */
+const drone=new THREE.Group();
+const rotors=[];
+{
+  const shell=new THREE.MeshStandardMaterial({color:0xe9edee,roughness:0.35,metalness:0.15});
+  const darkM=new THREE.MeshStandardMaterial({color:0x2b3136,roughness:0.55,metalness:0.3});
+  const body=new THREE.Mesh(new THREE.SphereGeometry(0.5,24,18),shell);
+  body.scale.set(0.78,0.42,1.25);drone.add(body);
+  const top=new THREE.Mesh(new THREE.SphereGeometry(0.34,20,14),darkM);
+  top.scale.set(0.8,0.4,1.15);top.position.y=0.13;drone.add(top);
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(0.16,16,12),darkM);
+  eye.position.set(0,-0.16,0.52);drone.add(eye);
+  const lens=new THREE.Mesh(new THREE.CircleGeometry(0.085,18),
+    new THREE.MeshStandardMaterial({color:0x0d2c3f,roughness:0.1,metalness:0.6}));
+  lens.position.set(0,-0.16,0.675);drone.add(lens);
+  for(const sx of[-1,1])for(const sz of[-1,1]){
+    const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.075,0.95,8),shell);
+    arm.position.set(sx*0.52,0.05,sz*0.52);
+    arm.rotation.z=sx*Math.PI/2.6;arm.rotation.y=-sx*sz*0.62;
+    drone.add(arm);
+    const motor=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.13,0.17,12),darkM);
+    motor.position.set(sx*0.82,0.16,sz*0.82);drone.add(motor);
+    const rotor=new THREE.Group();rotor.position.set(sx*0.82,0.28,sz*0.82);
+    const disc=new THREE.Mesh(new THREE.CircleGeometry(0.52,26),
+      new THREE.MeshBasicMaterial({color:0x11181c,transparent:true,opacity:0.20,side:THREE.DoubleSide,depthWrite:false}));
+    disc.rotation.x=-Math.PI/2;rotor.add(disc);
+    for(let b=0;b<2;b++){
+      const blade=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.012,0.09),darkM);
+      blade.rotation.y=b*Math.PI/2;rotor.add(blade);
+    }
+    rotors.push(rotor);drone.add(rotor);
+    const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.42,6),darkM);
+    leg.position.set(sx*0.34,-0.36,sz*0.4);drone.add(leg);
+  }
+  const lightF=new THREE.Mesh(new THREE.SphereGeometry(0.045,8,8),
+    new THREE.MeshBasicMaterial({color:0x53ff9a}));
+  lightF.position.set(0.3,0.02,0.6);drone.add(lightF);
+  const lightR=new THREE.Mesh(new THREE.SphereGeometry(0.045,8,8),
+    new THREE.MeshBasicMaterial({color:0xff4444}));
+  lightR.position.set(-0.3,0.02,-0.6);drone.add(lightR);
+  drone.scale.setScalar(1.6);
+  scene.add(drone);
+}
+const droneShadow=new THREE.Mesh(new THREE.CircleGeometry(1.7,22),
+  new THREE.MeshBasicMaterial({map:softTex,color:0x000000,transparent:true,opacity:0.3,depthWrite:false}));
+droneShadow.rotation.x=-Math.PI/2;scene.add(droneShadow);
+
+/* ================= landmarks ================= */
+const POIS=[
+  {name:'Dale Point',sub:'The mouth of the sound',z:2050,off:0,r:330},
+  {name:'Anita Bay',sub:'Where the fjord narrows',z:1250,off:-120,r:330},
+  {name:'Stirling Falls',sub:'155 m of falling water',z:stirlingZ,off:190,r:360},
+  {name:'Harrison Cove',sub:'A sheltered anchorage',z:-880,off:130,r:330},
+  {name:'Bowen Falls',sub:'The tallest falls in the sound',z:bowenZ,off:-170,r:380},
+  {name:'Mitre Peak',sub:'Rahotu — 1,692 m above the water',z:-1620,off:-60,r:460},
+];
+for(const p of POIS){p.x=fjordX(p.z)+p.off;p.done=false;}
+const checkEl=document.getElementById('checkitems');
+function renderChecklist(){
+  checkEl.textContent='';
+  for(const p of POIS){
+    const row=document.createElement('div');
+    if(p.done)row.className='done';
+    const tick=document.createElement('span');tick.className='tick';
+    tick.textContent=p.done?'✓':'○';
+    row.appendChild(tick);row.appendChild(document.createTextNode(p.name));
+    checkEl.appendChild(row);
+  }
+}
+renderChecklist();
+let toastTimer=0;
+function toast(name,sub){
+  document.getElementById('toastname').textContent=name;
+  document.getElementById('toastsub').textContent=sub;
+  const t=document.getElementById('toast');t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3400);
+}
+
+/* ================= flight + input =================
+   Real FPV acro. Mode 2: left stick vertical = throttle (sticky, absolute
+   0-100%, no spring to hover), left horizontal = yaw rate; right stick =
+   pitch/roll rate. Sticks command rotation rate through an expo curve
+   (RC rate 0.80 / super 0.55 / expo 0.30 feel, ~450 deg/s max): hold to
+   keep rotating, release and attitude stays exactly put — no auto-level,
+   no thrust compensation. Thrust acts along body-up only, against gravity
+   and quadratic drag, so leaning at hover throttle sinks and inverted
+   throttle drives you down. ANGLE mode is the same physics with an
+   auto-level attitude controller (manual throttle still). */
+const spawnZ=1900;
+const GRAV=9.81,HOVER_THR=0.45,TMAX=GRAV/HOVER_THR;   // hover at 45% throttle
+const MAX_RATE=450*Math.PI/180,EXPO=0.30;              // deg/s at full stick
+const DRAG_H=0.0018,DRAG_V=0.0055;                     // quadratic drag /m
+const ANGLE_MAX=50*Math.PI/180;
+const expo=x=>{const a=Math.abs(x);return a<0.03?0:Math.sign(x)*((1-EXPO)*a+EXPO*a*a*a);};
+const state={
+  pos:new THREE.Vector3(fjordX(spawnZ)+40,52,spawnZ),
+  vel:new THREE.Vector3(),
+  quat:new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.PI,0)),
+  yaw:Math.PI,                 // heading psi: nose dir = (sin psi, 0, cos psi)
+  throttle:HOVER_THR,mode:'acro',started:false,crashed:false,
+  pitchVis:0,rollVis:0,
+};
+const input={throttle:HOVER_THR,yaw:0,pitch:0,roll:0};
+const keys={};
+const keyAxis={pitch:0,roll:0,yaw:0};
+addEventListener('keydown',e=>{keys[e.code]=true;
+  if(e.code==='KeyC')cycleCamera();
+  if(e.code==='KeyM')toggleMode();
+  if(e.code==='KeyX')resetFlight();
+  if(['ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();});
+addEventListener('keyup',e=>keys[e.code]=false);
+
+const stick={lx:0,ly:1-2*HOVER_THR,rx:0,ry:0};
+/* Square gimbal gate, absolute position. Left stick: yaw (x) springs back
+   on release, throttle (y) stays exactly where it was left — knob included.
+   Right stick: both axes spring back. */
+function bindStick(elId,knobId,stickyY,onMove){
+  const el=document.getElementById(elId),knob=document.getElementById(knobId);
+  let pid=null,curX=0,curY=0;
+  const setKnob=(x,y)=>{curX=x;curY=y;
+    knob.style.transform=`translate(calc(-50% + ${x*el.offsetWidth*0.32}px),calc(-50% + ${y*el.offsetHeight*0.32}px))`;};
+  el.addEventListener('pointerdown',e=>{pid=e.pointerId;el.setPointerCapture(pid);move(e);});
+  el.addEventListener('pointermove',e=>{if(e.pointerId===pid)move(e);});
+  const end=e=>{if(e.pointerId!==pid)return;pid=null;
+    const y=stickyY?curY:0;setKnob(0,y);onMove(0,y);};
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  function move(e){
+    // Rect center is rotation-invariant; the delta is not — remap it into
+    // stage space, and size from offsetWidth (layout size, unrotated).
+    const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+    const d=localDelta(e.clientX-cx,e.clientY-cy),radius=el.offsetWidth/2;
+    const dx=clamp(d[0]/radius,-1,1),dy=clamp(d[1]/radius,-1,1);
+    setKnob(dx,dy);onMove(dx,dy);
+  }
+  return{set:setKnob,get x(){return curX;},get y(){return curY;}};
+}
+const stickLCtl=bindStick('stickL','knobL',true,(x,y)=>{
+  stick.lx=x;stick.ly=y;state.throttle=clamp((1-y)/2,0,1);});
+const stickRCtl=bindStick('stickR','knobR',false,(x,y)=>{stick.rx=x;stick.ry=y;});
+function syncThrottleKnob(){stick.ly=1-2*state.throttle;stickLCtl.set(stick.lx,stick.ly);}
+syncThrottleKnob();
+
+let camMode=0;const CAM_NAMES=['CHASE','VISTA','FPV'];
+let camYaw=0,camPitch=0.15,camDist=30,lastDrag=-10;
+const pointers=new Map();let pinchDist=0;
+const cvs=renderer.domElement;
+cvs.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===2){const p=[...pointers.values()];pinchDist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);}});
+cvs.addEventListener('pointermove',e=>{
+  if(!pointers.has(e.pointerId))return;
+  const prev=pointers.get(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===1){
+    const d=localDelta(e.clientX-prev.x,e.clientY-prev.y);
+    camYaw-=d[0]*0.0052;
+    camPitch=clamp(camPitch+d[1]*0.004,-0.25,1.15);
+    lastDrag=perfNow();
+  }else if(pointers.size===2){
+    const p=[...pointers.values()],d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+    if(pinchDist>0)camDist=clamp(camDist*pinchDist/d,9,140);
+    pinchDist=d;lastDrag=perfNow();
+  }
+});
+const endPointer=e=>pointers.delete(e.pointerId);
+cvs.addEventListener('pointerup',endPointer);cvs.addEventListener('pointercancel',endPointer);
+cvs.addEventListener('wheel',e=>{camDist=clamp(camDist*(1+Math.sign(e.deltaY)*0.09),9,140);},{passive:true});
+function perfNow(){return performance.now()/1000;}
+function cycleCamera(){
+  camMode=(camMode+1)%3;
+  document.getElementById('cambtn').textContent='CAMERA · '+CAM_NAMES[camMode];
+  drone.visible=camMode!==2;
+}
+document.getElementById('cambtn').addEventListener('click',cycleCamera);
+function toggleMode(){
+  state.mode=state.mode==='acro'?'angle':'acro';
+  if(state.mode==='angle')state.yaw=headingPsi();
+  document.getElementById('modebtn').textContent='MODE · '+state.mode.toUpperCase();
+  toast(state.mode==='acro'?'Acro mode':'Angle mode',
+    state.mode==='acro'?'Rate sticks, no auto-level — attitude is yours'
+                      :'Auto-level on release, throttle still manual');
+}
+document.getElementById('modebtn').addEventListener('click',toggleMode);
+function resetFlight(){
+  if(!state.started)return;
+  const ground=Math.max(terrainH(state.pos.x,state.pos.z),0);
+  state.pos.y=ground+60;
+  state.vel.set(0,0,0);
+  state.quat.setFromEuler(new THREE.Euler(0,state.yaw,0));
+  state.throttle=HOVER_THR;syncThrottleKnob();
+  state.crashed=false;document.getElementById('crash').style.display='none';
+  toast('Recovered','Level · hover throttle 45%');
+}
+document.getElementById('resetbtn').addEventListener('click',resetFlight);
+document.getElementById('respawnbtn').addEventListener('click',resetFlight);
+document.getElementById('flybtn').addEventListener('click',()=>{
+  state.started=true;document.body.classList.add('flying');
+  document.getElementById('overlay').style.display='none';
+  state.vel.set(0,0,0);
+  state.quat.setFromEuler(new THREE.Euler(0,Math.PI,0));state.yaw=Math.PI;
+  state.throttle=HOVER_THR;syncThrottleKnob();
+  toast('Armed · '+state.mode.toUpperCase(),'Throttle at hover 45% — sticks command rate');
+  // Progressive enhancement only: where the host allows it (not the iOS
+  // webview), go fullscreen and lock landscape. Every failure is silent —
+  // the rotated stage is the real landscape path.
+  if(coarsePointer()&&!document.fullscreenElement){
+    const lock=()=>{try{
+      const q=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');
+      if(q&&q.catch)q.catch(()=>{});
+    }catch(_){/* unsupported */}};
+    try{
+      const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
+      if(p&&p.then)p.then(lock).catch(lock);else lock();
+    }catch(_){lock();}
+  }
+});
+
+/* ---- attitude helpers. Body frame: +X left wing, +Y up, +Z nose. ---- */
+const _nose=new THREE.Vector3(),_up=new THREE.Vector3(),_rwing=new THREE.Vector3();
+function bodyAxes(){
+  _nose.set(0,0,1).applyQuaternion(state.quat);
+  _up.set(0,1,0).applyQuaternion(state.quat);
+  _rwing.set(-1,0,0).applyQuaternion(state.quat);
+}
+function headingPsi(){
+  bodyAxes();
+  return Math.hypot(_nose.x,_nose.z)>0.12?Math.atan2(_nose.x,_nose.z):state.yaw;
+}
+const _dq=new THREE.Quaternion(),_axis=new THREE.Vector3(),_qT=new THREE.Quaternion(),_qI=new THREE.Quaternion();
+function integrateRate(wx,wy,wz,h,bodyFrame){
+  const w=Math.hypot(wx,wy,wz);if(w<1e-9)return;
+  _axis.set(wx/w,wy/w,wz/w);
+  _dq.setFromAxisAngle(_axis,w*h);
+  if(bodyFrame)state.quat.multiply(_dq);else state.quat.premultiply(_dq);
+  state.quat.normalize();
+}
+function refreshInput(dt){
+  // Keyboard axes ramp (binary keys, rate sticks); R/F ratchet the sticky
+  // throttle and drag the left knob with it.
+  const ramp=(cur,target)=>cur+clamp(target-cur,-7*dt,7*dt);
+  keyAxis.pitch=ramp(keyAxis.pitch,(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0));
+  keyAxis.roll=ramp(keyAxis.roll,(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0));
+  keyAxis.yaw=ramp(keyAxis.yaw,(keys.KeyE?1:0)-(keys.KeyQ?1:0));
+  if(dt>0&&(keys.KeyR||keys.KeyF)){
+    state.throttle=clamp(state.throttle+((keys.KeyR?1:0)-(keys.KeyF?1:0))*0.65*dt,0,1);
+    syncThrottleKnob();
+  }
+  input.throttle=state.throttle;
+  input.yaw=clamp(stick.lx+keyAxis.yaw,-1,1);
+  input.pitch=clamp(-stick.ry+keyAxis.pitch,-1,1);
+  input.roll=clamp(stick.rx+keyAxis.roll,-1,1);
+}
+const _accel=new THREE.Vector3();
+function physicsStep(h){
+  if(state.crashed){
+    _accel.set(0,-GRAV,0);
+  }else{
+    if(state.mode==='acro'){
+      // pitch stick up = nose down (+X), roll right = right wing down (+Z),
+      // yaw right = nose toward right wing (-Y). Release => rate 0, attitude frozen.
+      integrateRate(expo(input.pitch)*MAX_RATE,-expo(input.yaw)*MAX_RATE,
+                    expo(input.roll)*MAX_RATE,h,true);
+    }else{
+      state.yaw-=expo(input.yaw)*MAX_RATE*h;
+      _qT.setFromEuler(new THREE.Euler(input.pitch*ANGLE_MAX,state.yaw,
+                                       input.roll*ANGLE_MAX,'YXZ'));
+      _qI.copy(state.quat).invert();
+      _dq.copy(_qT).multiply(_qI);
+      if(_dq.w<0){_dq.x*=-1;_dq.y*=-1;_dq.z*=-1;_dq.w*=-1;}
+      const ang=2*Math.acos(clamp(_dq.w,-1,1)),s=Math.sqrt(Math.max(0,1-_dq.w*_dq.w));
+      if(ang>1e-5&&s>1e-6){
+        const rate=Math.min(ang*6,MAX_RATE)/s;
+        integrateRate(_dq.x*rate,_dq.y*rate,_dq.z*rate,h,false);
+      }
+    }
+    bodyAxes();
+    _accel.copy(_up).multiplyScalar(TMAX*state.throttle);
+    _accel.y-=GRAV;
+  }
+  const sp=state.vel.length();
+  _accel.x-=DRAG_H*sp*state.vel.x;
+  _accel.z-=DRAG_H*sp*state.vel.z;
+  _accel.y-=DRAG_V*sp*state.vel.y;
+  state.vel.addScaledVector(_accel,h);
+  state.pos.addScaledVector(state.vel,h);
+  if(state.pos.x<-3400||state.pos.x>3400){state.pos.x=clamp(state.pos.x,-3400,3400);state.vel.x=0;}
+  if(state.pos.z<-3400||state.pos.z>3400){state.pos.z=clamp(state.pos.z,-3400,3400);state.vel.z=0;}
+  if(state.pos.y>1900){state.pos.y=1900;if(state.vel.y>0)state.vel.y=0;}
+  // Ground / water contact. Hard impact (or fast inverted contact) crashes;
+  // gentle contact slides/bounces and never wedges.
+  const ground=Math.max(terrainH(state.pos.x,state.pos.z),0);
+  if(state.pos.y<ground+1.4){
+    const gx=(terrainH(state.pos.x+6,state.pos.z)-terrainH(state.pos.x-6,state.pos.z))/12;
+    const gz=(terrainH(state.pos.x,state.pos.z+6)-terrainH(state.pos.x,state.pos.z-6))/12;
+    _axis.set(-gx,1,-gz).normalize();
+    const vn=state.vel.dot(_axis),impact=-vn;
+    bodyAxes();
+    if(!state.crashed&&(impact>11||(_up.y<0.1&&sp>9))){
+      state.crashed=true;
+      document.getElementById('crash').style.display='block';
+      toast('Crashed','Tap RESPAWN to recover at hover');
+    }
+    state.pos.y=ground+1.4;
+    if(vn<0)state.vel.addScaledVector(_axis,-vn*(impact>4?1.22:1));
+    const fr=Math.max(0,1-(state.crashed?6:2.4)*h);
+    state.vel.x*=fr;state.vel.z*=fr;
+  }
+  state.yaw=headingPsi();
+}
+
+/* ================= boat cruise ================= */
+let boatZ=1420,boatDir=-1,boatWakeTimer=0;
+function updateBoat(dt,t){
+  boatZ+=boatDir*7.5*dt;
+  if(boatZ<-1950)boatDir=1; if(boatZ>2050)boatDir=-1;
+  const x=fjordX(boatZ)+70*Math.sin(boatZ*0.001);
+  const aheadZ=boatZ+boatDir*30;
+  const aheadX=fjordX(aheadZ)+70*Math.sin(aheadZ*0.001);
+  boat.position.set(x,0.32+Math.sin(t*0.9)*0.09,boatZ);
+  boat.rotation.y=Math.atan2(aheadX-x,aheadZ-boatZ);
+  boat.rotation.z=Math.sin(t*0.7)*0.022;
+  boat.rotation.x=-0.028+Math.sin(t*1.1)*0.012;
+  boatWakeTimer-=dt;
+  if(boatWakeTimer<=0){
+    boatWakeTimer=0.14;
+    wakePts.unshift({x,z:boatZ,age:0,dir:boat.rotation.y});
+    if(wakePts.length>WAKE_N)wakePts.pop();
+  }
+  const posA=wakeGeo.attributes.position,alphaA=wakeGeo.attributes.aA;
+  for(let i=0;i<WAKE_N;i++){
+    const p=wakePts[Math.min(i,wakePts.length-1)]||{x,z:boatZ,age:9,dir:0};
+    if(wakePts[i])wakePts[i].age+=dt;
+    const wdt=1.4+p.age*2.6,px=Math.cos(p.dir),pz=-Math.sin(p.dir);
+    posA.setXYZ(i*2,p.x-px*wdt,0.42,p.z-pz*wdt);
+    posA.setXYZ(i*2+1,p.x+px*wdt,0.42,p.z+pz*wdt);
+    const a=Math.max(0,0.5-p.age*0.11);
+    alphaA.setX(i*2,a);alphaA.setX(i*2+1,a);
+  }
+  posA.needsUpdate=true;alphaA.needsUpdate=true;
+}
+
+/* ================= main loop ================= */
+const speedEl=document.getElementById('speed'),altEl=document.getElementById('altcompass');
+const DIRS=['N','NE','E','SE','S','SW','W','NW'];
+let last=performance.now(),fpsAcc=0,fpsN=0,fpsTimer=0,elapsed=0;
+const camTarget=new THREE.Vector3();
+
+let physAcc=0;
+const FPV_TILT=25*Math.PI/180;
+const _qCam=new THREE.Quaternion().setFromEuler(new THREE.Euler(-FPV_TILT,0,0))
+  .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.PI,0)));
+const _camOff=new THREE.Vector3();
+function step(dt){
+  elapsed+=dt;
+  refreshInput(state.started?dt:0);
+  if(state.started){
+    // Fixed 240 Hz substeps: at ~110 m/s that's <0.5 m per step, so terrain
+    // and water contact can't tunnel.
+    physAcc=Math.min(physAcc+dt,0.3);
+    const h=1/240;
+    while(physAcc>=h){physicsStep(h);physAcc-=h;}
+    for(const p of POIS){
+      if(!p.done&&Math.hypot(state.pos.x-p.x,state.pos.z-p.z)<p.r){
+        p.done=true;renderChecklist();toast(p.name,p.sub);
+        if(POIS.every(q=>q.done))document.getElementById('complete').style.display='block';
+      }
+    }
+  } else {
+    state.pos.y=52+Math.sin(elapsed*0.5)*3;
+  }
+
+  bodyAxes();
+  state.pitchVis=Math.asin(clamp(-_nose.y,-1,1));
+  state.rollVis=Math.asin(clamp(_rwing.y,-1,1));
+  drone.position.copy(state.pos);
+  drone.quaternion.copy(state.quat);
+  const spin=state.crashed?0:(state.started?14+state.throttle*76:26);
+  rotors.forEach((r,i)=>r.rotation.y+=dt*spin*(i%2?1:-1));
+  droneShadow.position.set(state.pos.x,Math.max(terrainH(state.pos.x,state.pos.z),0)+0.5,state.pos.z);
+  const shAlt=state.pos.y-droneShadow.position.y;
+  droneShadow.material.opacity=clamp(0.34-shAlt*0.0016,0,0.34);
+  const shScale=1+shAlt*0.012;droneShadow.scale.set(shScale,shScale,1);
+
+  updateBoat(dt,elapsed);
+  waterUniforms.uTime.value=elapsed;
+  for(const m of fallsMats)m.uniforms.uTime.value=elapsed;
+  for(const s of mistSprites){s.position.x+=s.userData.drift*dt;
+    if(s.position.x>4200)s.position.x=-4200;}
+
+  if(!state.started&&perfNow()-lastDrag>3)camYaw+=dt*0.055;
+  else if(state.started&&perfNow()-lastDrag>9&&Math.hypot(state.vel.x,state.vel.z)<2)camYaw+=dt*0.04;
+  // FOV widens with speed (FPV base wider, like a real FPV cam).
+  const speed=state.vel.length();
+  const fovT=camMode===2?68+clamp(speed-20,0,90)*0.1:58+clamp(speed-25,0,85)*0.16;
+  if(Math.abs(camera.fov-fovT)>0.02){
+    camera.fov+=(fovT-camera.fov)*Math.min(1,dt*3+0.02);
+    camera.updateProjectionMatrix();
+  }
+  if(camMode===2){
+    // Fixed to the airframe with 25 deg uptilt: pitch/roll show in view.
+    _camOff.set(0,0.12,0.9).applyQuaternion(state.quat);
+    camera.position.copy(state.pos).add(_camOff);
+    camera.quaternion.copy(state.quat).multiply(_qCam);
+  }else{
+    // Chase/vista follow heading only — never roll with the drone.
+    const dist=camMode===1?Math.max(camDist,95):camDist;
+    const pitch=camMode===1?Math.max(camPitch,0.62):camPitch;
+    const cy=state.yaw+Math.PI+camYaw;
+    camera.position.set(
+      state.pos.x+Math.sin(cy)*Math.cos(pitch)*dist,
+      state.pos.y+Math.sin(pitch)*dist+2.5,
+      state.pos.z+Math.cos(cy)*Math.cos(pitch)*dist);
+    const camGround=Math.max(terrainH(camera.position.x,camera.position.z),0)+3;
+    if(camera.position.y<camGround)camera.position.y=camGround;
+    camTarget.copy(state.pos);camTarget.y+=1.2;
+    camera.up.set(0,1,0);
+    camera.lookAt(camTarget);
+  }
+
+  speedEl.childNodes[0].textContent=Math.round(speed*3.6)+' ';
+  const bearing=((Math.atan2(_nose.x,-_nose.z)*180/Math.PI)%360+360)%360;
+  const dirName=DIRS[Math.round(bearing/45)%8];
+  altEl.textContent='ALT '+Math.max(0,Math.round(state.pos.y))+' m · '+dirName+' · '+
+    (state.crashed?'CRASHED':state.mode.toUpperCase());
+  document.getElementById('thrfill').style.width=Math.round(state.throttle*100)+'%';
+  document.getElementById('thrpct').textContent=Math.round(state.throttle*100)+'%';
+
+  fpsAcc+=1/Math.max(dt,0.001);fpsN++;fpsTimer+=dt;
+  if(fpsTimer>3){
+    const fps=fpsAcc/fpsN;fpsAcc=0;fpsN=0;fpsTimer=0;
+    if(fps<27&&pixelRatio>1.05){pixelRatio=Math.max(1,pixelRatio-0.45);renderer.setPixelRatio(pixelRatio);}
+    window.__game.fps=Math.round(fps);
+  }
+}
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=clamp((now-last)/1000,0.001,0.05)*(window.__game?window.__game.timeScale:1);last=now;
+  step(dt);
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(loop);
+
+/* Resize / orientationchange are handled by scheduleLayout() up top: it
+   re-derives rotation + stage size and resizes renderer/camera without
+   touching flight state, so flipping mid-flight never resets the run. */
+
+window.__game={
+  state,input,POIS,stick,fps:0,timeScale:1,
+  consts:{HOVER_THR,TMAX,MAX_RATE_DEG:450,EXPO,DRAG_H,DRAG_V},
+  get rotated(){return rotated;},
+  get stageSize(){return [stageW,stageH];},
+  get camYaw(){return camYaw;},
+  get camPitch(){return camPitch;},
+  get camDist(){return camDist;},
+  applyLayout,
+  setRotateOverride(v){rotateOverride=v;applyLayout();},
+  start(){document.getElementById('flybtn').click();},
+  setStick(lx,ly,rx,ry){
+    stick.lx=lx;stick.ly=ly;stick.rx=rx;stick.ry=ry;
+    state.throttle=clamp((1-ly)/2,0,1);
+    stickLCtl.set(lx,ly);stickRCtl.set(rx,ry);
+  },
+  setThrottle(v){state.throttle=clamp(v,0,1);syncThrottleKnob();},
+  setMode(m){if(state.mode!==m)toggleMode();},
+  reset:resetFlight,
+  teleport(x,y,z,yaw){
+    state.pos.set(x,y,z);state.vel.set(0,0,0);
+    if(yaw!==undefined)state.yaw=yaw;
+    state.quat.setFromEuler(new THREE.Euler(0,state.yaw,0));
+    state.throttle=HOVER_THR;syncThrottleKnob();
+    state.crashed=false;document.getElementById('crash').style.display='none';
+  },
+  setCamera(mode,yaw,pitch,dist){camMode=mode;drone.visible=mode!==2;
+    document.getElementById('cambtn').textContent='CAMERA · '+CAM_NAMES[mode];
+    if(yaw!==undefined)camYaw=yaw;if(pitch!==undefined)camPitch=pitch;if(dist!==undefined)camDist=dist;},
+  /* Deterministic physics stepping for headless verification: runs the
+     same 240 Hz substeps with current stick positions, no render loop. */
+  simulate(seconds){
+    refreshInput(0);
+    const h=1/240,n=Math.round(seconds/h);
+    for(let i=0;i<n;i++)physicsStep(h);
+  },
+  terrainH,fjordX,
+}
+</script>
+</body>
+</html>
