@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Piopiotahi — Milford Sound Drone</title>
+<title>Aotearoa Drone — NZ Maps</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{width:100%;height:100%;overflow:hidden;background:#0a1a1c;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#eef6f4}
@@ -56,6 +56,9 @@
   #rotatebtn:active{background:rgba(38,90,86,.75)}
   body.flying #rotatebtn{opacity:.55}
   body:not(.flying) .stick,body:not(.flying) #buttons{display:none}
+  body.picker-open .stick,body.picker-open #buttons{display:none}
+  body.picker-open #rotatebtn{top:auto;bottom:calc(var(--sab) + 14px);
+    left:calc(var(--sal) + 14px);transform:none}
   .stick{position:absolute;bottom:calc(var(--sab) + 64px);width:124px;height:124px;border-radius:24px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22);z-index:6;touch-action:none;backdrop-filter:blur(4px)}
   .stick::before,.stick::after{content:"";position:absolute;background:rgba(255,255,255,.13)}
   .stick::before{left:50%;top:8px;bottom:8px;width:1px}
@@ -73,13 +76,21 @@
   #stickL{left:calc(var(--sal) + 18px)}#stickR{right:calc(var(--sar) + 18px)}
   .knob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:rgba(240,248,246,.88);transform:translate(-50%,-50%);box-shadow:0 4px 16px rgba(0,0,0,.4)}
   .sticklabel{position:absolute;left:0;right:0;bottom:-20px;text-align:center;font-size:9px;letter-spacing:.18em;opacity:.65;white-space:nowrap}
-  #overlay{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 calc(var(--sar) + 24px) calc(var(--sab) + 44px) calc(var(--sal) + 24px);background:linear-gradient(to top,rgba(4,18,20,.72),rgba(4,18,20,0) 55%);text-align:center}
+  #overlay{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:0 calc(var(--sar) + 24px) calc(var(--sab) + 44px) calc(var(--sal) + 24px);background:linear-gradient(to top,rgba(4,18,20,.72),rgba(4,18,20,0) 55%);text-align:center}
   #turnhint{display:none;color:#7fe3c0}
   body.rotated #turnhint{display:block}
   #overlay h1{font-size:44px;font-weight:800;letter-spacing:.1em;text-shadow:0 3px 24px rgba(0,0,0,.6)}
   #overlay h2{font-size:14px;font-weight:600;letter-spacing:.34em;opacity:.9;margin:4px 0 14px}
   #overlay p{font-size:13.5px;line-height:1.65;max-width:520px;opacity:.94;text-shadow:0 1px 10px rgba(0,0,0,.7)}
   #flybtn{margin-top:20px;background:#e8f4f0;color:#0a2a2c;border:none;border-radius:999px;padding:15px 46px;font-size:16px;font-weight:800;letter-spacing:.14em;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+  #mappicker{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:16px 0 2px;max-width:780px}
+  .mapbtn{background:rgba(6,22,24,.58);border:1px solid rgba(255,255,255,.24);color:#eef6f4;border-radius:13px;padding:8px 14px;cursor:pointer;backdrop-filter:blur(8px);text-align:left;font-family:inherit}
+  .mapbtn b{display:block;font-size:13px;letter-spacing:.03em}
+  .mapbtn span{display:block;font-size:9px;letter-spacing:.18em;opacity:.68;margin-top:2px}
+  .mapbtn.sel{background:#e8f4f0;color:#0a2a2c;border-color:transparent}
+  .mapbtn.sel span{opacity:.6}
+  #overlay{overflow-y:auto}
+  #ovtitle{margin-top:auto}
   #complete{top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;display:none;padding:26px 38px}
   #complete .big{font-size:30px;font-weight:800;letter-spacing:.08em}
   #complete .small{font-size:13px;opacity:.85;margin-top:6px}
@@ -92,6 +103,9 @@
     #checklist{display:none}
     #overlay h1{font-size:30px}
     #overlay p{font-size:12.5px;line-height:1.5}
+    #mappicker{margin:10px 0 0;gap:6px}
+    .mapbtn{padding:6px 11px}
+    .mapbtn b{font-size:12px}
     #overlay{padding-bottom:calc(var(--sab) + 22px)}
     #flybtn{margin-top:14px;padding:12px 38px}
     .btn{padding:8px 12px;font-size:11px}
@@ -113,10 +127,11 @@
 </div>
 <div class="hud panel" id="checklist"><h3>LANDMARKS</h3><div id="checkitems"></div></div>
 <div class="hud" id="toast"><div class="name" id="toastname"></div><div class="sub" id="toastsub"></div></div>
-<div class="hud panel" id="complete"><div class="big">Fiord complete</div><div class="small">Every landmark visited. The sound is yours — keep flying.</div></div>
+<div class="hud panel" id="complete"><div class="big" id="completebig">Map complete</div><div class="small">Every landmark visited. Keep flying — or open MAPS for the next one.</div></div>
 <div class="stick" id="stickL"><div class="hovertick"><span>HOVER</span></div><div class="knob" id="knobL"></div><div class="sticklabel">THROTTLE · YAW</div></div>
 <div class="stick" id="stickR"><div class="knob" id="knobR"></div><div class="sticklabel">PITCH · ROLL</div></div>
 <div class="hud" id="buttons">
+  <button class="btn" id="mapsbtn">MAPS</button>
   <button class="btn" id="cambtn">CAMERA · CHASE</button>
   <button class="btn" id="modebtn">MODE · ACRO</button>
   <button class="btn" id="resetbtn">RESET</button>
@@ -124,17 +139,15 @@
 <div class="hud panel" id="crash"><div class="big">Crashed</div><div class="small">Motors stopped. Recover level, back at hover throttle.</div><button id="respawnbtn" type="button">RESPAWN</button></div>
 <button id="rotatebtn" type="button" aria-label="Rotate screen">ROTATE</button>
 <div id="overlay">
-  <h1>Piopiotahi</h1>
-  <h2>MILFORD SOUND DRONE</h2>
-  <p>Real FPV <b>acro</b> over a Fiordland fjord — sheer forested cliffs, waterfalls,
-     mist, and Mitre Peak at the end of the water. Visit all six landmarks.</p>
-  <p style="margin-top:10px">Sticks command <b>rotation rate</b>: release and the drone holds its attitude —
-     no auto-level. <b>Left stick</b> throttle is <b>sticky</b> (hover ≈ 45%) + yaw ·
-     <b>Right stick</b> pitch + roll. Lean without adding throttle and you sink, like real life.<br>
-     Drag to orbit camera · pinch or scroll to zoom<br>
-     Desktop: <b>W A S D</b> pitch/roll · <b>R / F</b> throttle ratchet · <b>Q / E</b> yaw ·
-     <b>C</b> camera · <b>M</b> acro/angle · <b>X</b> reset</p>
-  <p id="turnhint" style="margin-top:10px"><b>Turn your phone sideways</b> for full-screen landscape.</p>
+  <h1 id="ovtitle">Piopiotahi</h1>
+  <h2 id="ovsub">MILFORD SOUND DRONE</h2>
+  <p id="ovdesc"></p>
+  <div id="mappicker" role="group" aria-label="Choose a map"></div>
+  <p style="margin-top:10px;font-size:12px">Real FPV <b>acro</b>: sticks command <b>rotation rate</b> — release and attitude holds, no auto-level.
+     <b>Left</b> sticky throttle (hover ≈ 45%) + yaw · <b>Right</b> pitch + roll · drag orbit · pinch zoom<br>
+     Desktop: <b>WASD</b> pitch/roll · <b>R/F</b> throttle · <b>Q/E</b> yaw · <b>C</b> camera ·
+     <b>M</b> mode · <b>1–5</b> maps · <b>X</b> reset</p>
+  <p id="turnhint" style="margin-top:8px"><b>Turn your phone sideways</b> for full-screen landscape.</p>
   <button id="flybtn">ARM · TAKE OFF</button>
 </div>
 </div><!-- /stage -->
@@ -196,7 +209,11 @@ document.getElementById('rotatebtn').addEventListener('click',()=>{
 });
 applyLayout();
 
-/* ================= world shape (meters) ================= */
+/* ================= world shape (meters) =================
+   One engine, many maps. Each map is data + a heightfield + a palette +
+   a props builder; terrain, water, trees, rocks, boat, physics, cameras
+   and sticks are shared. buildWorld() tears the old world group down and
+   builds the selected map into it — drone, HUD and controls persist. */
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 function hash(x,z){const s=Math.sin(x*127.1+z*311.7)*43758.5453;return s-Math.floor(s);}
@@ -204,35 +221,325 @@ function vnoise(x,z){const xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi;
   const u=xf*xf*(3-2*xf),v=zf*zf*(3-2*zf);
   return hash(xi,zi)*(1-u)*(1-v)+hash(xi+1,zi)*u*(1-v)+hash(xi,zi+1)*(1-u)*v+hash(xi+1,zi+1)*u*v;}
 function fbm(x,z){return vnoise(x,z)*0.55+vnoise(x*2.13+7,z*2.13+3)*0.28+vnoise(x*4.7+13,z*4.7+9)*0.17;}
+const C=h=>new THREE.Color(h);
+/* Cone peak contribution; jagged>0 roughens the flanks with noise. */
+function peakH(x,z,p){
+  const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
+  if(d>=p.r)return 0;
+  let v=p.h*Math.pow(1-d/p.r,p.pow||1.65);
+  if(p.jagged)v*=1-p.jagged*0.5+p.jagged*fbm(x*0.006+p.x,z*0.006);
+  return v;
+}
+function distSeg(x,z,ax,az,bx,bz){
+  const dx=bx-ax,dz=bz-az,L2=dx*dx+dz*dz;
+  const t=L2?clamp(((x-ax)*dx+(z-az)*dz)/L2,0,1):0;
+  return Math.hypot(x-(ax+dx*t),z-(az+dz*t));
+}
+function distPath(x,z,path){
+  let d=1e9;
+  for(let i=0;i<path.length-1;i++)d=Math.min(d,distSeg(x,z,path[i][0],path[i][1],path[i+1][0],path[i+1][1]));
+  return d;
+}
 
+/* ---- Milford Sound / Piopiotahi ---- */
 const fjordX = z => 240*Math.sin(z*0.00045) + 130*Math.sin(z*0.0011+1.2);
 const fjordHalf = z => 300 + 85*Math.sin(z*0.0007+2.0);
-const PEAKS=[
-  {x:-980,z:-1700,h:1520,r:980},
-  {x:1500,z:-2500,h:1350,r:1100},
-  {x:-1900,z:-2600,h:1450,r:1200},
-  {x:2300,z:-900,h:1050,r:1000},
-  {x:-2400,z:-500,h:980,r:1050},
-  {x:2100,z:900,h:860,r:950},
-  {x:-2200,z:1300,h:820,r:950},
-  {x:600,z:-3200,h:1500,r:1300},
+const MILFORD_PEAKS=[
+  {x:-980,z:-1700,h:1520,r:980},{x:1500,z:-2500,h:1350,r:1100},
+  {x:-1900,z:-2600,h:1450,r:1200},{x:2300,z:-900,h:1050,r:1000},
+  {x:-2400,z:-500,h:980,r:1050},{x:2100,z:900,h:860,r:950},
+  {x:-2200,z:1300,h:820,r:950},{x:600,z:-3200,h:1500,r:1300},
 ];
-function terrainH(x,z){
+function milfordH(x,z){
   const d=Math.abs(x-fjordX(z)), w=fjordHalf(z), t=Math.max(0,d-w);
   let h=-30 + 30*smooth(-60,90,t);
   h += 980*Math.pow(1-Math.exp(-t/680),1.35);
   h += (fbm(x*0.0016,z*0.0016)-0.5)*2*(40+t*0.16)*smooth(0,320,t);
   h += (fbm(x*0.008,z*0.008)-0.5)*36*smooth(20,260,t);
-  for(const p of PEAKS){const dx=x-p.x,dz=z-p.z,dist=Math.hypot(dx,dz);
-    if(dist<p.r) h+=p.h*Math.pow(1-dist/p.r,1.65)*(0.92+0.16*fbm(x*0.004,z*0.004));}
+  for(const p of MILFORD_PEAKS)h+=peakH(x,z,p)*(0.92+0.16*fbm(x*0.004,z*0.004));
   h += 700*smooth(2500,3600,z);
   h -= 420*smooth(-2500,-3600,z)*smooth(700,1600,d);
   return h;
 }
+const MP={deep:C(0x16382f),shore:C(0x6b6257),fa:C(0x12331d),fb:C(0x2a6136),
+  high:C(0x3d5643),rock:C(0x777d80),rockD:C(0x4c5257),snow:C(0xeef4f8)};
+function milfordPalette(x,y,z,ny,tmp){
+  const n=fbm(x*0.01,z*0.01),n2=fbm(x*0.0018+40,z*0.0018);
+  tmp.copy(MP.fa).lerp(MP.fb,n).lerp(MP.high,smooth(420,900,y)*0.7);
+  tmp.lerp(MP.rock,smooth(0.62,0.38,ny)*0.8);
+  tmp.lerp(MP.rockD,smooth(0.42,0.22,ny)*0.8);
+  tmp.lerp(MP.shore,smooth(14,2,y)*smooth(0.35,0.75,ny));
+  tmp.lerp(MP.deep,smooth(1,-16,y));
+  const snowLine=1040+260*(n2-0.5);
+  tmp.lerp(MP.snow,smooth(snowLine,snowLine+220,y)*smooth(0.42,0.72,ny));
+  return 0.92+0.16*n;
+}
+
+/* ---- Lake Tekapo + Aoraki / Mount Cook ---- */
+const TEKAPO_PEAKS=[
+  {x:-1650,z:-3050,h:2050,r:1500,pow:1.8,jagged:0.35},   // Aoraki hero
+  {x:-2750,z:-2150,h:1500,r:1300,jagged:0.3},
+  {x:2450,z:-2650,h:1420,r:1400,jagged:0.3},             // Two Thumb Range
+  {x:2950,z:-550,h:1120,r:1200},{x:-2950,z:250,h:1040,r:1200},
+  {x:1750,z:-3350,h:1580,r:1300,jagged:0.3},
+  {x:-700,z:-3500,h:1650,r:1350,jagged:0.3},
+];
+function tekapoH(x,z){
+  const q=Math.hypot(x/950,(z+350)/2150);                // lake ellipse
+  const t=Math.max(0,(q-1)*950);                          // ~meters past shore
+  let h=-30+20*smooth(0.72,1.0,q);
+  h+=62*smooth(0,300,t)+330*Math.pow(1-Math.exp(-t/1500),1.5);
+  h+=(fbm(x*0.0016+31,z*0.0016)-0.5)*2*(14+t*0.10)*smooth(0,350,t);
+  h+=(fbm(x*0.009,z*0.009)-0.5)*16*smooth(10,200,t);
+  h+=peakH(x,z,{x:-260,z:-650,h:86,r:430,pow:1.5});      // Motuariki Island
+  h+=peakH(x,z,{x:330,z:1660,h:34,r:300,pow:1.4});       // church peninsula
+  h+=peakH(x,z,{x:-470,z:1580,h:26,r:380,pow:1.4});      // lupin shore
+  for(const p of TEKAPO_PEAKS)h+=peakH(x,z,p);
+  return h;
+}
+const TP={deep:C(0x1d5a5e),sand:C(0xc9b78f),tussA:C(0x9a8a4e),tussB:C(0x6f7a3c),
+  green:C(0x3d6b35),rock:C(0x7d7f7c),rockD:C(0x54534e),snow:C(0xf2f6fa)};
+function tekapoPalette(x,y,z,ny,tmp){
+  const n=fbm(x*0.008+5,z*0.008),n2=fbm(x*0.0016+60,z*0.0016);
+  tmp.copy(TP.tussA).lerp(TP.tussB,n).lerp(TP.green,smooth(90,10,y)*0.55);
+  tmp.lerp(TP.rock,smooth(0.66,0.4,ny)*0.75);
+  tmp.lerp(TP.rockD,smooth(0.45,0.24,ny)*0.7);
+  tmp.lerp(TP.sand,smooth(10,1.5,y)*smooth(0.4,0.8,ny));
+  tmp.lerp(TP.deep,smooth(0,-18,y));
+  const snowLine=880+300*(n2-0.5);
+  tmp.lerp(TP.snow,smooth(snowLine,snowLine+260,y)*smooth(0.38,0.7,ny));
+  return 0.93+0.14*n;
+}
+
+/* ---- Tongariro / Mount Ngauruhoe ---- */
+const EMERALD=[{x:1050,z:-780,r:150,y:560},{x:1260,z:-960,r:112,y:588},{x:905,z:-990,r:92,y:604}];
+const BLUE_LAKE={x:1520,z:-1680,r:335,y:762};
+function tongariroH(x,z){
+  let h=255+(fbm(x*0.0013+17,z*0.0013)-0.5)*190+(fbm(x*0.007,z*0.007)-0.5)*34;
+  h+=330*smooth(600,-1600,z);                              // massif rises north
+  const dCone=Math.hypot(x,z+1350);
+  h+=1380*Math.pow(Math.max(0,1-dCone/1780),1.32);         // Ngauruhoe cone
+  h-=185*Math.exp(-Math.pow(dCone/270,2));                 // summit crater
+  h+=peakH(x,z,{x:760,z:-1120,h:240,r:560,pow:1.5});      // Red Crater shoulder
+  h+=peakH(x,z,{x:-320,z:-2720,h:980,r:1250,pow:1.6,jagged:0.25}); // Mt Tongariro
+  h+=peakH(x,z,{x:2450,z:2450,h:1520,r:1550,pow:1.7,jagged:0.3});  // Ruapehu (behind spawn)
+  h+=peakH(x,z,{x:-2550,z:-900,h:760,r:1200});
+  const dSouth=Math.hypot(x-620,z+330);                     // South Crater flat
+  h=h*(1-smooth(620,260,dSouth)*0.85)+528*smooth(620,260,dSouth)*0.85;
+  for(const L of EMERALD.concat([BLUE_LAKE])){              // carve lake basins flat
+    const d=Math.hypot(x-L.x,z-L.z),k=smooth(L.r*1.55,L.r*0.72,d);
+    h=h*(1-k)+(L.y-6)*k;
+  }
+  return h;
+}
+const VP={ash:C(0x8a7f6d),tuss:C(0x6e6a3e),scoria:C(0x4c4038),scoriaD:C(0x33291f),
+  red:C(0x9c3a24),redD:C(0x6e2818),rock:C(0x6b6259),snow:C(0xf0f4f8),lakebed:C(0x1d4a3a)};
+function tongariroPalette(x,y,z,ny,tmp){
+  const n=fbm(x*0.01+23,z*0.01),n2=fbm(x*0.002+80,z*0.002);
+  tmp.copy(VP.tuss).lerp(VP.ash,smooth(430,760,y)).lerp(VP.scoria,smooth(700,1050,y));
+  tmp.lerp(VP.scoriaD,smooth(0.62,0.36,ny)*0.8);
+  const dRed=Math.hypot(x-760,z+1120),dCone=Math.hypot(x,z+1350);
+  tmp.lerp(VP.red,smooth(620,180,dRed)*smooth(620,820,y)*0.9);
+  tmp.lerp(VP.redD,smooth(430,120,dCone)*0.55);            // crater rim scoria
+  tmp.lerp(VP.rock,smooth(0.5,0.3,ny)*0.55);
+  const snowLine=1240+260*(n2-0.5);
+  tmp.lerp(VP.snow,smooth(snowLine,snowLine+200,y)*smooth(0.4,0.72,ny));
+  for(const L of EMERALD.concat([BLUE_LAKE]))
+    tmp.lerp(VP.lakebed,smooth(L.r*1.15,L.r*0.8,Math.hypot(x-L.x,z-L.z)));
+  return 0.9+0.18*n;
+}
+
+/* ---- Bay of Islands ---- */
+const BAY_ISLANDS=[
+  {x:0,z:3450,h:300,r:2050},{x:-1650,z:1500,h:195,r:1150},{x:1600,z:1600,h:185,r:1050},
+  {x:-720,z:250,h:98,r:640},{x:860,z:-170,h:112,r:720},
+  {x:-1500,z:-650,h:74,r:480},{x:250,z:-1050,h:62,r:430},{x:-350,z:-1750,h:80,r:540},
+  {x:1150,z:-1250,h:58,r:400},{x:2400,z:-1800,h:235,r:980},   // Cape Brett
+  {x:1780,z:-2380,h:52,r:430},                                // Motukokako (Hole in the Rock)
+  {x:-1950,z:-2050,h:88,r:620},{x:300,z:950,h:36,r:330},
+];
+function bayH(x,z){
+  let h=-26+(fbm(x*0.002+41,z*0.002)-0.5)*10;
+  for(const p of BAY_ISLANDS)
+    h+=peakH(x,z,{x:p.x,z:p.z,h:p.h+26,r:p.r,pow:1.55,jagged:0.22});
+  return h;
+}
+const BP={deep:C(0x155e63),sand:C(0xdcc493),ga:C(0x2c6b34),gb:C(0x4d8a3d),
+  scrub:C(0x7a8a44),rock:C(0x7b7668),rockD:C(0x4f4c42)};
+function bayPalette(x,y,z,ny,tmp){
+  const n=fbm(x*0.01+9,z*0.01);
+  tmp.copy(BP.ga).lerp(BP.gb,n).lerp(BP.scrub,smooth(55,110,y)*0.6);
+  tmp.lerp(BP.rock,smooth(0.64,0.4,ny)*0.8);
+  tmp.lerp(BP.rockD,smooth(0.44,0.24,ny)*0.75);
+  tmp.lerp(BP.sand,smooth(7,1,y)*smooth(0.35,0.75,ny));
+  tmp.lerp(BP.deep,smooth(0,-16,y));
+  return 0.93+0.14*n;
+}
+
+/* ---- Queenstown / Lake Wakatipu ---- */
+const WAKATIPU=[[ -2700,2500],[-950,1550],[330,680],[520,-520],[140,-1780],[-520,-3050]];
+const FRANKTON=[[330,680],[1250,1180],[2250,1820]];
+const REMARKABLES=[];
+for(let i=0;i<7;i++)REMARKABLES.push({x:1980+((i%2)*260-130),z:-1750+i*430,
+  h:1280+((i*37)%5)*70,r:980,pow:2.15,jagged:0.5});
+function queenstownH(x,z){
+  const d=Math.min(distPath(x,z,WAKATIPU)-640,distPath(x,z,FRANKTON)-400);
+  const t=Math.max(0,d);
+  let h=-28+30*smooth(-70,110,t);
+  h+=880*Math.pow(1-Math.exp(-t/780),1.4);
+  h+=(fbm(x*0.0016+53,z*0.0016)-0.5)*2*(34+t*0.14)*smooth(0,340,t);
+  h+=(fbm(x*0.008+3,z*0.008)-0.5)*30*smooth(20,260,t);
+  for(const p of REMARKABLES)h+=peakH(x,z,p);
+  h+=peakH(x,z,{x:-1780,z:-280,h:1180,r:1120,pow:1.7,jagged:0.3});  // Cecil Peak
+  h+=peakH(x,z,{x:-920,z:-2420,h:1260,r:1180,pow:1.7,jagged:0.3});  // Ben Lomond
+  h+=peakH(x,z,{x:1080,z:1080,h:430,r:680,pow:1.5});                // Bob's Peak
+  h+=peakH(x,z,{x:-2450,z:900,h:820,r:1050});
+  return h;
+}
+const QP={deep:C(0x14424e),shore:C(0x8a7f6a),tussA:C(0x8f8348),tussB:C(0x5d6e38),
+  pine:C(0x24492c),schist:C(0x7e8288),schistD:C(0x4e5358),snow:C(0xeef3f8)};
+function queenstownPalette(x,y,z,ny,tmp){
+  const n=fbm(x*0.009+71,z*0.009),n2=fbm(x*0.0018+95,z*0.0018);
+  tmp.copy(QP.tussA).lerp(QP.tussB,n);
+  tmp.lerp(QP.pine,smooth(0.42,0.62,fbm(x*0.0035+13,z*0.0035))*smooth(620,260,y)*0.85);
+  const schist=smooth(1150,1650,x)*smooth(420,760,y);
+  tmp.lerp(QP.schist,Math.max(schist,smooth(0.6,0.38,ny)*0.7));
+  tmp.lerp(QP.schistD,smooth(0.42,0.22,ny)*0.75);
+  tmp.lerp(QP.shore,smooth(11,2,y)*smooth(0.35,0.75,ny));
+  tmp.lerp(QP.deep,smooth(0,-16,y));
+  const snowLine=1020+280*(n2-0.5);
+  tmp.lerp(QP.snow,smooth(snowLine,snowLine+230,y)*smooth(0.4,0.72,ny));
+  return 0.92+0.15*n;
+}
+
+/* ---- map registry ---- */
+const sampleUniform=()=>[ (Math.random()-0.5)*6800,(Math.random()-0.5)*6800 ];
+const sampleFjordTrees=()=>{const z=(Math.random()-0.5)*6800;
+  return Math.random()<0.78
+    ?[fjordX(z)+(Math.random()<0.5?-1:1)*(fjordHalf(z)+Math.pow(Math.random(),1.6)*1700),z]
+    :[(Math.random()-0.5)*6800,z];};
+const sampleFjordRocks=()=>{const z=(Math.random()-0.5)*5600;
+  return [fjordX(z)+(Math.random()<0.5?-1:1)*(fjordHalf(z)+(Math.random()-0.35)*60),z];};
+function fjordRoute(){
+  const pts=[];
+  for(let z=2050;z>=-1950;z-=400)pts.push([fjordX(z)+70*Math.sin(z*0.001),z]);
+  return pts;
+}
+const MAPS=[
+ { id:'milford',name:'Piopiotahi',short:'Milford Sound',sub:'MILFORD SOUND · FIORDLAND',
+   desc:'Real FPV <b>acro</b> over a Fiordland fjord — sheer forested cliffs, waterfalls, mist, and Mitre Peak at the end of the water. Visit all six landmarks.',
+   height:milfordH,palette:milfordPalette,props:milfordProps,
+   spawn:{x:fjordX(1900)+40,y:52,z:1900,yaw:Math.PI},bounds:3400,ceil:1900,waterY:0,
+   fog:0xc7dde6,fogD:0.000155,sun:[-0.52,0.66,-0.42],sunColor:0xfff2dd,sunI:2.9,
+   hemiSky:0xbfe0ee,hemiGround:0x1d3a30,exposure:1.12,
+   skyHorizon:[0.83,0.89,0.91],skyZenith:[0.30,0.56,0.80],
+   water:{type:'plane',y:0,deep:0x06302b,shallow:0x14584c,sky:0x8fc3d4,foamMode:0},
+   trees:{count:7200,minH:3,maxH:720,maxSlope:21,hue:[0.33,0.38],sat:0.42,light:[0.5,0.85],
+          scale:[1.15,2.75],patch:0.30,sample:sampleFjordTrees},
+   rocks:{count:420,minH:-6,maxH:26,color:0x6d7276,sample:sampleFjordRocks},
+   boat:{route:fjordRoute(),loop:false,speed:7.5,scale:1},
+   landmarks:[
+     {name:'Dale Point',sub:'The mouth of the sound',x:fjordX(2050),z:2050,r:330},
+     {name:'Anita Bay',sub:'Where the fjord narrows',x:fjordX(1250)-120,z:1250,r:330},
+     {name:'Stirling Falls',sub:'155 m of falling water',x:fjordX(-620)+190,z:-620,r:360},
+     {name:'Harrison Cove',sub:'A sheltered anchorage',x:fjordX(-880)+130,z:-880,r:330},
+     {name:'Bowen Falls',sub:'The tallest falls in the sound',x:fjordX(-1180)-170,z:-1180,r:380},
+     {name:'Mitre Peak',sub:'Rahotu — 1,692 m above the water',x:fjordX(-1620)-60,z:-1620,r:460},
+   ]},
+ { id:'tekapo',name:'Lake Tekapo',short:'Tekapo · Aoraki',sub:'MACKENZIE COUNTRY · CANTERBURY',
+   desc:'Turquoise glacial water, lupins on the shore, the little stone Church of the Good Shepherd — and <b>Aoraki / Mount Cook</b> filling the far end of the lake.',
+   height:tekapoH,palette:tekapoPalette,props:tekapoProps,
+   spawn:{x:40,y:78,z:2080,yaw:Math.PI+0.27},bounds:3450,ceil:2600,waterY:0,
+   fog:0xd4e6ee,fogD:0.000105,sun:[0.58,0.62,-0.30],sunColor:0xfff4e0,sunI:3.0,
+   hemiSky:0xcfe6f2,hemiGround:0x4a4a30,exposure:1.14,
+   skyHorizon:[0.86,0.91,0.93],skyZenith:[0.26,0.54,0.84],
+   water:{type:'plane',y:0,deep:0x0a6d7a,shallow:0x35b6b0,sky:0xa8d8e2,foamMode:1,
+          foamC:[0,-350],foamR:[950,2150]},
+   trees:{count:3400,minH:6,maxH:430,maxSlope:17,hue:[0.30,0.36],sat:0.4,light:[0.42,0.72],
+          scale:[1.2,2.6],patch:0.42,sample:sampleUniform},
+   rocks:{count:300,minH:-4,maxH:60,color:0x7a7c74,sample:sampleUniform},
+   boat:{route:[[-320,1250],[280,320],[-230,-820],[210,-1620]],loop:false,speed:8,scale:1},
+   landmarks:[
+     {name:'Church of the Good Shepherd',sub:'Stone church on the lake shore, 1935',x:330,z:1660,r:300},
+     {name:'Lupin Shore',sub:'Russell lupins in full colour',x:-470,z:1580,r:340},
+     {name:'Motuariki Island',sub:'Island in the middle of the lake',x:-260,z:-650,r:400},
+     {name:'Lake Tekapo',sub:'Glacial flour turns the water turquoise',x:0,z:-1780,r:470},
+     {name:'Two Thumb Range',sub:'The eastern wall of the Mackenzie',x:2450,z:-2650,r:680},
+     {name:'Aoraki / Mount Cook',sub:'3,724 m — the highest peak in Aotearoa',x:-1650,z:-3050,r:820},
+   ]},
+ { id:'tongariro',name:'Tongariro',short:'Tongariro · Ngauruhoe',sub:'TONGARIRO NATIONAL PARK · VOLCANIC PLATEAU',
+   desc:'Barren volcanic country: the perfect cone of <b>Mount Ngauruhoe</b>, red scoria, steam vents, and the emerald lakes glowing in their craters.',
+   height:tongariroH,palette:tongariroPalette,props:tongariroProps,
+   spawn:{x:-170,y:480,z:1980,yaw:Math.PI},bounds:3450,ceil:2400,waterY:null,
+   fog:0xd8dcd2,fogD:0.000115,sun:[-0.62,0.58,-0.28],sunColor:0xffeeda,sunI:2.95,
+   hemiSky:0xcfe0e8,hemiGround:0x3d3428,exposure:1.1,
+   skyHorizon:[0.85,0.88,0.87],skyZenith:[0.32,0.55,0.79],
+   water:{type:'discs',deep:0x0a6b52,shallow:0x2fbf8f,sky:0x9fd4c8,foamMode:3,
+          discs:EMERALD.concat([BLUE_LAKE])},
+   trees:{count:650,minH:255,maxH:470,maxSlope:13,hue:[0.24,0.3],sat:0.35,light:[0.4,0.62],
+          scale:[0.55,1.1],patch:0.45,sample:sampleUniform},
+   rocks:{count:900,minH:260,maxH:1500,color:0x4a3f34,sample:sampleUniform},
+   boat:null,
+   landmarks:[
+     {name:'South Crater',sub:'A flat crater floor on the crossing',x:620,z:-330,r:460},
+     {name:'Emerald Lakes',sub:'Mineral water in volcanic craters',x:1050,z:-850,r:420},
+     {name:'Red Crater',sub:'Iron-red scoria, still steaming',x:760,z:-1120,r:440},
+     {name:'Mount Ngauruhoe',sub:'The perfect volcanic cone — 2,291 m',x:0,z:-1350,r:620},
+     {name:'Blue Lake',sub:'Sacred water in an old crater',x:1520,z:-1680,r:460},
+     {name:'Mount Tongariro',sub:'The massif behind the cone',x:-320,z:-2720,r:680},
+   ]},
+ { id:'bay',name:'Bay of Islands',short:'Bay of Islands',sub:'PEWHERA · NORTHLAND',
+   desc:'Turquoise sea and a scatter of green islands. Thread the <b>Hole in the Rock</b> at Motukokako if you dare — it is a real fly-through.',
+   height:bayH,palette:bayPalette,props:bayProps,
+   spawn:{x:-260,y:66,z:1820,yaw:Math.PI-0.32},bounds:3450,ceil:1500,waterY:0,
+   fog:0xd6ecf0,fogD:0.00009,sun:[0.5,0.7,-0.36],sunColor:0xfff6e2,sunI:3.05,
+   hemiSky:0xd2ecf4,hemiGround:0x2a4a34,exposure:1.15,
+   skyHorizon:[0.87,0.93,0.94],skyZenith:[0.24,0.56,0.86],
+   water:{type:'plane',y:0,deep:0x075a74,shallow:0x1fa8a0,sky:0xaadcea,foamMode:3},
+   trees:{count:5200,minH:4,maxH:120,maxSlope:16,hue:[0.31,0.38],sat:0.45,light:[0.48,0.82],
+          scale:[1.0,2.2],patch:0.26,sample:sampleUniform},
+   rocks:{count:380,minH:-5,maxH:22,color:0x767166,sample:sampleUniform},
+   boat:{route:[[-900,1150],[-150,250],[650,-420],[250,-1350],[-650,-1050],[-1150,-150]],
+         loop:true,speed:9,scale:1},
+   landmarks:[
+     {name:'Paihia',sub:'Gateway to the bay',x:-1180,z:1220,r:420},
+     {name:'Russell',sub:'Kororareka — the old capital',x:1220,z:1280,r:420},
+     {name:'Motuarohia Island',sub:'Lagoon island, Captain Cook anchored here',x:-720,z:250,r:440},
+     {name:'Urupukapuka Island',sub:'The largest island in the bay',x:860,z:-170,r:480},
+     {name:'Cape Brett',sub:'The headland lighthouse',x:2400,z:-1800,r:560},
+     {name:'Hole in the Rock',sub:'Motukokako — fly through the arch',x:1430,z:-2380,r:460},
+   ]},
+ { id:'queenstown',name:'Queenstown',short:'Queenstown · Wakatipu',sub:'LAKE WAKATIPU · OTAGO',
+   desc:'A bent glacial lake under the jagged <b>Remarkables</b>, the town on its bay, Cecil Peak across the water, and the old steamship working the lake.',
+   height:queenstownH,palette:queenstownPalette,props:queenstownProps,
+   spawn:{x:-1120,y:92,z:1640,yaw:2.02},bounds:3450,ceil:2200,waterY:0,
+   fog:0xd2e2ea,fogD:0.00011,sun:[-0.46,0.64,-0.5],sunColor:0xfff0da,sunI:2.95,
+   hemiSky:0xc6e2ee,hemiGround:0x3a4030,exposure:1.12,
+   skyHorizon:[0.85,0.9,0.92],skyZenith:[0.28,0.55,0.82],
+   water:{type:'plane',y:0,deep:0x0a4d63,shallow:0x1b7f8c,sky:0x9fc9d8,foamMode:3},
+   trees:{count:4600,minH:4,maxH:660,maxSlope:19,hue:[0.3,0.36],sat:0.42,light:[0.44,0.76],
+          scale:[1.1,2.5],patch:0.36,sample:sampleUniform},
+   rocks:{count:420,minH:-5,maxH:90,color:0x6e7276,sample:sampleUniform},
+   boat:{route:[[700,620],[-150,1050],[-900,1480],[-150,1050]],loop:true,speed:7,scale:2.1},
+   landmarks:[
+     {name:'Queenstown Bay',sub:'The town on the water',x:880,z:700,r:440},
+     {name:"Skyline · Bob's Peak",sub:'Gondola hill above the town',x:1080,z:1080,r:460},
+     {name:'Frankton Arm',sub:'The lake reaches toward the airport',x:1780,z:1560,r:500},
+     {name:'Cecil Peak',sub:'Across the water from town',x:-1780,z:-280,r:620},
+     {name:'The Remarkables',sub:'Jagged schist wall — Kawarau',x:1980,z:-650,r:720},
+     {name:'Head of Lake Wakatipu',sub:'Where the lake bends north',x:-520,z:-3050,r:620},
+   ]},
+];
+let currentMap=MAPS[0];
+function terrainH(x,z){return currentMap.height(x,z);}
+function groundY(x,z){
+  const h=terrainH(x,z);
+  return currentMap.waterY===null?h:Math.max(h,currentMap.waterY);
+}
 
 /* ================= renderer / scene ================= */
 renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-let pixelRatio=Math.min(devicePixelRatio||1,1.8);
+let pixelRatio=Math.min(devicePixelRatio||1,1.5);
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(stageW,stageH);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -241,108 +548,87 @@ renderer.toneMappingExposure=1.12;
 document.getElementById('scene').appendChild(renderer.domElement);
 
 const scene=new THREE.Scene();
-const FOG=new THREE.Color(0xc7dde6);
-scene.fog=new THREE.FogExp2(FOG,0.000155);
-camera=new THREE.PerspectiveCamera(58,stageW/stageH,0.1,16000);
+scene.fog=new THREE.FogExp2(0xc7dde6,0.000155);
+camera=new THREE.PerspectiveCamera(58,stageW/stageH,0.1,18000);
 const SUN=new THREE.Vector3(-0.52,0.66,-0.42).normalize();
 const sunLight=new THREE.DirectionalLight(0xfff2dd,2.9);
-sunLight.position.copy(SUN).multiplyScalar(4000); scene.add(sunLight);
-scene.add(new THREE.HemisphereLight(0xbfe0ee,0x1d3a30,0.95));
+sunLight.position.copy(SUN).multiplyScalar(4000);scene.add(sunLight);
+const hemiLight=new THREE.HemisphereLight(0xbfe0ee,0x1d3a30,0.95);scene.add(hemiLight);
 scene.add(new THREE.AmbientLight(0xffffff,0.18));
 
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(9000,32,18),new THREE.ShaderMaterial({
-  side:THREE.BackSide,depthWrite:false,fog:false,
-  uniforms:{sunDir:{value:SUN}},
+const skyUniforms={sunDir:{value:SUN},
+  uHorizon:{value:new THREE.Vector3(0.83,0.89,0.91)},
+  uZenith:{value:new THREE.Vector3(0.30,0.56,0.80)}};
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(10000,32,18),new THREE.ShaderMaterial({
+  side:THREE.BackSide,depthWrite:false,fog:false,uniforms:skyUniforms,
   vertexShader:`varying vec3 vDir;void main(){vDir=normalize(position);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-  fragmentShader:`varying vec3 vDir;uniform vec3 sunDir;
+  fragmentShader:`varying vec3 vDir;uniform vec3 sunDir,uHorizon,uZenith;
     void main(){float h=clamp(vDir.y,-0.08,1.0);
-      vec3 col=mix(vec3(0.83,0.89,0.91),vec3(0.30,0.56,0.80),pow(max(h,0.0),0.55));
+      vec3 col=mix(uHorizon,uZenith,pow(max(h,0.0),0.55));
       col=mix(col,vec3(0.98,0.90,0.76),pow(max(dot(normalize(vec3(vDir.x,0.0,vDir.z)),normalize(vec3(sunDir.x,0.0,sunDir.z))),0.0),6.0)*(1.0-max(h,0.0))*0.55);
       float s=max(dot(vDir,sunDir),0.0);
       col+=vec3(1.0,0.93,0.80)*(pow(s,900.0)*3.2+pow(s,90.0)*0.55+pow(s,8.0)*0.16);
       gl_FragColor=vec4(col,1.0);}`
 })));
 
-/* ================= terrain ================= */
-{
-  const SIZE=7600,SEG=200;
-  const geo=new THREE.PlaneGeometry(SIZE,SIZE,SEG,SEG);
-  geo.rotateX(-Math.PI/2);
-  const pos=geo.attributes.position;
-  for(let i=0;i<pos.count;i++) pos.setY(i,terrainH(pos.getX(i),pos.getZ(i)));
-  geo.computeVertexNormals();
-  const nor=geo.attributes.normal, colors=new Float32Array(pos.count*3);
-  const cDeep=new THREE.Color(0x16382f),cShore=new THREE.Color(0x6b6257),
-        cForestA=new THREE.Color(0x12331d),cForestB=new THREE.Color(0x2a6136),
-        cHigh=new THREE.Color(0x3d5643),cRock=new THREE.Color(0x777d80),
-        cRockD=new THREE.Color(0x4c5257),cSnow=new THREE.Color(0xeef4f8),tmp=new THREE.Color();
-  for(let i=0;i<pos.count;i++){
-    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),ny=nor.getY(i);
-    const n=fbm(x*0.01,z*0.01), n2=fbm(x*0.0018+40,z*0.0018);
-    tmp.copy(cForestA).lerp(cForestB,n).lerp(cHigh,smooth(420,900,y)*0.7);
-    tmp.lerp(cRock,smooth(0.62,0.38,ny)*0.8);
-    tmp.lerp(cRockD,smooth(0.42,0.22,ny)*0.8);
-    tmp.lerp(cShore,smooth(14,2,y)*smooth(0.35,0.75,ny));
-    tmp.lerp(cDeep,smooth(1,-16,y));
-    const snowLine=1040+260*(n2-0.5);
-    tmp.lerp(cSnow,smooth(snowLine,snowLine+220,y)*smooth(0.42,0.72,ny));
-    const shade=0.92+0.16*n;
-    colors[i*3]=tmp.r*shade;colors[i*3+1]=tmp.g*shade;colors[i*3+2]=tmp.b*shade;
-  }
-  geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
-  scene.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.96,metalness:0})));
-}
-
-/* ================= water ================= */
+/* Shared water material: one shader, per-map colors + shore-foam mode
+   (0 = fjord band, 1 = lake ellipse, 3 = open-water whitecaps). */
 const waterUniforms={
   uTime:{value:0},uSun:{value:SUN},
-  uDeep:{value:new THREE.Color(0x06302b)},uShallow:{value:new THREE.Color(0x14584c)},
-  uSky:{value:new THREE.Color(0x8fc3d4)},uFog:{value:FOG},uFogD:{value:0.000155},
-  uCam:{value:camera.position}
+  uDeep:{value:C(0x06302b)},uShallow:{value:C(0x14584c)},
+  uSky:{value:C(0x8fc3d4)},uFog:{value:C(0xc7dde6)},uFogD:{value:0.000155},
+  uCam:{value:camera.position},uFoamMode:{value:0},
+  uFoamC:{value:new THREE.Vector2(0,-350)},uFoamR:{value:new THREE.Vector2(950,2150)},
 };
-{
-  const geo=new THREE.PlaneGeometry(9000,9000,64,64); geo.rotateX(-Math.PI/2);
-  const mat=new THREE.ShaderMaterial({transparent:true,uniforms:waterUniforms,
-    vertexShader:`uniform float uTime;varying vec3 vW;
-      void main(){vec4 wp=modelMatrix*vec4(position,1.0);
-        wp.y+=sin(wp.x*0.05+uTime*1.1)*0.14+sin(wp.z*0.043-uTime*0.9)*0.14;
-        vW=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}`,
-    fragmentShader:`uniform float uTime;uniform vec3 uSun,uDeep,uShallow,uSky,uFog,uCam;uniform float uFogD;
-      varying vec3 vW;
-      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-      float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.0-2.0*f);
-        return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}
-      float fjordX(float z){return 240.0*sin(z*0.00045)+130.0*sin(z*0.0011+1.2);}
-      float fjordHalf(float z){return 300.0+85.0*sin(z*0.0007+2.0);}
-      void main(){
-        vec2 p=vW.xz;
-        float e=1.6;
-        float h0=noise(p*0.11+uTime*0.55)+noise(p*0.035-uTime*0.28)*1.6+noise(p*0.42+uTime*1.15)*0.35;
-        float hx=noise((p+vec2(e,0.))*0.11+uTime*0.55)+noise((p+vec2(e,0.))*0.035-uTime*0.28)*1.6+noise((p+vec2(e,0.))*0.42+uTime*1.15)*0.35;
-        float hz=noise((p+vec2(0.,e))*0.11+uTime*0.55)+noise((p+vec2(0.,e))*0.035-uTime*0.28)*1.6+noise((p+vec2(0.,e))*0.42+uTime*1.15)*0.35;
-        vec3 N=normalize(vec3((h0-hx)*0.55,1.0,(h0-hz)*0.55));
-        vec3 V=normalize(uCam-vW);
-        float fres=pow(1.0-max(dot(N,V),0.0),3.0);
-        float d=abs(vW.x-fjordX(vW.z)), w=fjordHalf(vW.z);
-        vec3 col=mix(uDeep,uShallow,smoothstep(w,w-190.0,d)*0.45+noise(p*0.008)*0.18);
-        col=mix(col,uSky,0.10+fres*0.52);
-        vec3 H=normalize(V+uSun);
-        float spec=pow(max(dot(N,H),0.0),340.0)*2.6;
-        float glint=pow(max(dot(N,H),0.0),60.0)*noise(p*1.4+uTime*2.2)*0.9;
-        col+=vec3(1.0,0.95,0.85)*(spec+glint);
-        float foamBand=smoothstep(26.0,4.0,abs(d-w-6.0));
-        float foam=foamBand*smoothstep(0.45,0.85,noise(p*0.55+uTime*0.7));
-        col=mix(col,vec3(0.95,0.99,0.98),foam*0.42);
-        float dist=length(uCam-vW);
-        float f=1.0-exp(-uFogD*uFogD*dist*dist);
-        col=mix(col,uFog,clamp(f,0.0,1.0));
-        gl_FragColor=vec4(col,0.94);
-      }`});
-  scene.add(new THREE.Mesh(geo,mat));
-}
+const waterMat=new THREE.ShaderMaterial({transparent:true,uniforms:waterUniforms,
+  vertexShader:`uniform float uTime;varying vec3 vW;
+    void main(){vec4 wp=modelMatrix*vec4(position,1.0);
+      wp.y+=sin(wp.x*0.05+uTime*1.1)*0.14+sin(wp.z*0.043-uTime*0.9)*0.14;
+      vW=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}`,
+  fragmentShader:`uniform float uTime,uFogD,uFoamMode;
+    uniform vec3 uSun,uDeep,uShallow,uSky,uFog,uCam;uniform vec2 uFoamC,uFoamR;
+    varying vec3 vW;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.0-2.0*f);
+      return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}
+    float fjordX(float z){return 240.0*sin(z*0.00045)+130.0*sin(z*0.0011+1.2);}
+    float fjordHalf(float z){return 300.0+85.0*sin(z*0.0007+2.0);}
+    void main(){
+      vec2 p=vW.xz;float e=1.6;
+      float h0=noise(p*0.11+uTime*0.55)+noise(p*0.035-uTime*0.28)*1.6+noise(p*0.42+uTime*1.15)*0.35;
+      float hx=noise((p+vec2(e,0.))*0.11+uTime*0.55)+noise((p+vec2(e,0.))*0.035-uTime*0.28)*1.6+noise((p+vec2(e,0.))*0.42+uTime*1.15)*0.35;
+      float hz=noise((p+vec2(0.,e))*0.11+uTime*0.55)+noise((p+vec2(0.,e))*0.035-uTime*0.28)*1.6+noise((p+vec2(0.,e))*0.42+uTime*1.15)*0.35;
+      vec3 N=normalize(vec3((h0-hx)*0.55,1.0,(h0-hz)*0.55));
+      vec3 V=normalize(uCam-vW);
+      float fres=pow(1.0-max(dot(N,V),0.0),3.0);
+      float shallowMix=noise(p*0.008)*0.22,foamBand=0.0;
+      if(uFoamMode<0.5){
+        float d=abs(vW.x-fjordX(vW.z)),w=fjordHalf(vW.z);
+        shallowMix=smoothstep(w,w-190.0,d)*0.45+noise(p*0.008)*0.18;
+        foamBand=smoothstep(26.0,4.0,abs(d-w-6.0));
+      }else if(uFoamMode<1.5){
+        float q=length((p-uFoamC)/uFoamR);
+        shallowMix=smoothstep(0.55,1.0,q)*0.55+noise(p*0.008)*0.15;
+        foamBand=smoothstep(0.045,0.008,abs(q-1.0));
+      }else{
+        foamBand=smoothstep(0.86,0.97,noise(p*0.05+uTime*0.35))*0.5;
+      }
+      vec3 col=mix(uDeep,uShallow,clamp(shallowMix,0.0,1.0));
+      col=mix(col,uSky,0.10+fres*0.52);
+      vec3 H=normalize(V+uSun);
+      float spec=pow(max(dot(N,H),0.0),340.0)*2.6;
+      float glint=pow(max(dot(N,H),0.0),60.0)*noise(p*1.4+uTime*2.2)*0.9;
+      col+=vec3(1.0,0.95,0.85)*(spec+glint);
+      float foam=foamBand*smoothstep(0.45,0.85,noise(p*0.55+uTime*0.7));
+      col=mix(col,vec3(0.95,0.99,0.98),foam*0.42);
+      float dist=length(uCam-vW);
+      float f=1.0-exp(-uFogD*uFogD*dist*dist);
+      col=mix(col,uFog,clamp(f,0.0,1.0));
+      gl_FragColor=vec4(col,0.94);
+    }`});
 
-/* ================= trees + rocks ================= */
+/* ================= shared geometry helpers ================= */
 function mergeGeos(parts){
   let vTotal=0,iTotal=0;
   for(const p of parts){vTotal+=p.geo.attributes.position.count;iTotal+=p.geo.index.count;}
@@ -358,7 +644,7 @@ function mergeGeos(parts){
       nor[(vo+i)*3]=v.x;nor[(vo+i)*3+1]=v.y;nor[(vo+i)*3+2]=v.z;
       col[(vo+i)*3]=p.color.r;col[(vo+i)*3+1]=p.color.g;col[(vo+i)*3+2]=p.color.b;}
     const gi=g.index.array;
-    for(let i=0;i<gi.length;i++) idx[io+i]=gi[i]+vo;
+    for(let i=0;i<gi.length;i++)idx[io+i]=gi[i]+vo;
     vo+=g.attributes.position.count;io+=gi.length;
   }
   const out=new THREE.BufferGeometry();
@@ -371,57 +657,6 @@ function mergeGeos(parts){
 const M4=(x,y,z,s=1,ry=0)=>new THREE.Matrix4().compose(
   new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,ry,0)),
   new THREE.Vector3(s,s,s));
-{
-  const treeGeo=mergeGeos([
-    {geo:new THREE.CylinderGeometry(0.14,0.24,2.6,5),color:new THREE.Color(0x4a3826),matrix:M4(0,1.3,0)},
-    {geo:new THREE.ConeGeometry(2.5,4.6,6),color:new THREE.Color(0x1c4a2a),matrix:M4(0,4.4,0)},
-    {geo:new THREE.ConeGeometry(1.9,3.8,6),color:new THREE.Color(0x245c33),matrix:M4(0,6.6,0)},
-    {geo:new THREE.ConeGeometry(1.25,3.0,6),color:new THREE.Color(0x2e6b3c),matrix:M4(0,8.6,0)},
-  ]);
-  const COUNT=7200;
-  const trees=new THREE.InstancedMesh(treeGeo,
-    new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.95}),COUNT);
-  const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),c=new THREE.Color();
-  let placed=0,guard=0;
-  while(placed<COUNT&&guard++<COUNT*14){
-    const z=(Math.random()-0.5)*6800;
-    const x=Math.random()<0.78
-      ? fjordX(z)+(Math.random()<0.5?-1:1)*(fjordHalf(z)+Math.pow(Math.random(),1.6)*1700)
-      : (Math.random()-0.5)*6800;
-    const h=terrainH(x,z);
-    if(h<3||h>720) continue;
-    const slope=Math.abs(terrainH(x+9,z)-h)+Math.abs(terrainH(x,z+9)-h);
-    if(slope>21) continue;
-    if(fbm(x*0.004+9,z*0.004)<0.30) continue;
-    const s=1.15+Math.random()*1.6;
-    e.set((Math.random()-0.5)*0.07,Math.random()*Math.PI*2,(Math.random()-0.5)*0.07);
-    q.setFromEuler(e);
-    m.compose(new THREE.Vector3(x,h-0.4,z),q,new THREE.Vector3(s,s*(0.9+Math.random()*0.5),s));
-    trees.setMatrixAt(placed,m);
-    c.setHSL(0.33+Math.random()*0.05,0.42,0.5+Math.random()*0.35);
-    trees.setColorAt(placed,c);
-    placed++;
-  }
-  trees.count=placed; trees.instanceMatrix.needsUpdate=true;
-  if(trees.instanceColor)trees.instanceColor.needsUpdate=true;
-  scene.add(trees);
-
-  const rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),
-    new THREE.MeshStandardMaterial({color:0x6d7276,roughness:1,flatShading:true}),420);
-  let rp=0;guard=0;
-  while(rp<420&&guard++<9000){
-    const z=(Math.random()-0.5)*5600,side=Math.random()<0.5?-1:1;
-    const x=fjordX(z)+side*(fjordHalf(z)+(Math.random()-0.35)*60);
-    const h=terrainH(x,z); if(h<-6||h>26) continue;
-    const s=1.2+Math.random()*4.2;
-    e.set(Math.random()*3,Math.random()*3,Math.random()*3);q.setFromEuler(e);
-    m.compose(new THREE.Vector3(x,Math.max(h,-1)+s*0.25,z),q,new THREE.Vector3(s,s*0.75,s));
-    rocks.setMatrixAt(rp++,m);
-  }
-  rocks.count=rp;rocks.instanceMatrix.needsUpdate=true;scene.add(rocks);
-}
-
-/* ================= waterfalls, mist, clouds ================= */
 function radialTexture(){
   const cv=document.createElement('canvas');cv.width=cv.height=128;
   const g=cv.getContext('2d'),gr=g.createRadialGradient(64,64,4,64,64,64);
@@ -430,11 +665,137 @@ function radialTexture(){
   return new THREE.CanvasTexture(cv);
 }
 const softTex=radialTexture();
-const fallsMats=[];
-function waterfall(x,z,height,width,faceAngle){
+const treeGeo=mergeGeos([
+  {geo:new THREE.CylinderGeometry(0.14,0.24,2.6,5),color:C(0x4a3826),matrix:M4(0,1.3,0)},
+  {geo:new THREE.ConeGeometry(2.5,4.6,6),color:C(0x1c4a2a),matrix:M4(0,4.4,0)},
+  {geo:new THREE.ConeGeometry(1.9,3.8,6),color:C(0x245c33),matrix:M4(0,6.6,0)},
+  {geo:new THREE.ConeGeometry(1.25,3.0,6),color:C(0x2e6b3c),matrix:M4(0,8.6,0)},
+]);
+const treeMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.95});
+const rockGeo=new THREE.DodecahedronGeometry(1,0);
+treeGeo.userData.shared=true;treeMat.userData.shared=true;rockGeo.userData.shared=true;
+waterMat.userData.shared=true;
+
+let worldGroup=null,fallsMats=[],mistSprites=[];
+function disposeWorld(){
+  if(!worldGroup)return;
+  worldGroup.traverse(o=>{
+    if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose();
+    const mats=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
+    for(const m of mats)if(!m.userData.shared)m.dispose();
+  });
+  scene.remove(worldGroup);worldGroup=null;
+  fallsMats=[];mistSprites=[];
+}
+function buildWorld(map){
+  disposeWorld();
+  worldGroup=new THREE.Group();scene.add(worldGroup);
+  /* atmosphere */
+  SUN.set(map.sun[0],map.sun[1],map.sun[2]).normalize();
+  sunLight.position.copy(SUN).multiplyScalar(4000);
+  sunLight.color.set(map.sunColor);sunLight.intensity=map.sunI;
+  hemiLight.color.set(map.hemiSky);hemiLight.groundColor.set(map.hemiGround);
+  scene.fog.color.set(map.fog);scene.fog.density=map.fogD;
+  skyUniforms.uHorizon.value.set(map.skyHorizon[0],map.skyHorizon[1],map.skyHorizon[2]);
+  skyUniforms.uZenith.value.set(map.skyZenith[0],map.skyZenith[1],map.skyZenith[2]);
+  renderer.toneMappingExposure=map.exposure;
+  /* terrain */
+  {
+    const SIZE=7800,SEG=192;
+    const geo=new THREE.PlaneGeometry(SIZE,SIZE,SEG,SEG);
+    geo.rotateX(-Math.PI/2);
+    const pos=geo.attributes.position;
+    for(let i=0;i<pos.count;i++)pos.setY(i,map.height(pos.getX(i),pos.getZ(i)));
+    geo.computeVertexNormals();
+    const nor=geo.attributes.normal,colors=new Float32Array(pos.count*3),tmp=new THREE.Color();
+    for(let i=0;i<pos.count;i++){
+      const shade=map.palette(pos.getX(i),pos.getY(i),pos.getZ(i),nor.getY(i),tmp);
+      colors[i*3]=tmp.r*shade;colors[i*3+1]=tmp.g*shade;colors[i*3+2]=tmp.b*shade;
+    }
+    geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
+    worldGroup.add(new THREE.Mesh(geo,
+      new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.96,metalness:0})));
+  }
+  /* water */
+  const w=map.water;
+  waterUniforms.uDeep.value.set(w.deep);waterUniforms.uShallow.value.set(w.shallow);
+  waterUniforms.uSky.value.set(w.sky);waterUniforms.uFog.value.set(map.fog);
+  waterUniforms.uFogD.value=map.fogD;waterUniforms.uFoamMode.value=w.foamMode;
+  if(w.foamC){waterUniforms.uFoamC.value.set(w.foamC[0],w.foamC[1]);
+              waterUniforms.uFoamR.value.set(w.foamR[0],w.foamR[1]);}
+  if(w.type==='plane'){
+    const geo=new THREE.PlaneGeometry(9800,9800,48,48);geo.rotateX(-Math.PI/2);
+    const mesh=new THREE.Mesh(geo,waterMat);mesh.position.y=w.y;worldGroup.add(mesh);
+  }else{
+    for(const d of w.discs){
+      const geo=new THREE.CircleGeometry(d.r*1.06,36);geo.rotateX(-Math.PI/2);
+      const mesh=new THREE.Mesh(geo,waterMat);mesh.position.set(d.x,d.y,d.z);
+      worldGroup.add(mesh);
+    }
+  }
+  /* trees */
+  {
+    const T=map.trees;
+    const trees=new THREE.InstancedMesh(treeGeo,treeMat,T.count);
+    const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),c=new THREE.Color();
+    let placed=0,guard=0;
+    while(placed<T.count&&guard++<T.count*16){
+      const s=T.sample(),x=s[0],z=s[1],h=map.height(x,z);
+      if(h<T.minH||h>T.maxH)continue;
+      const slope=Math.abs(map.height(x+9,z)-h)+Math.abs(map.height(x,z+9)-h);
+      if(slope>T.maxSlope)continue;
+      if(fbm(x*0.004+9,z*0.004)<T.patch)continue;
+      const sc=T.scale[0]+Math.random()*(T.scale[1]-T.scale[0]);
+      e.set((Math.random()-0.5)*0.07,Math.random()*Math.PI*2,(Math.random()-0.5)*0.07);
+      q.setFromEuler(e);
+      m.compose(new THREE.Vector3(x,h-0.4,z),q,
+        new THREE.Vector3(sc,sc*(0.9+Math.random()*0.5),sc));
+      trees.setMatrixAt(placed,m);
+      c.setHSL(T.hue[0]+Math.random()*(T.hue[1]-T.hue[0]),T.sat,
+        T.light[0]+Math.random()*(T.light[1]-T.light[0]));
+      trees.setColorAt(placed,c);placed++;
+    }
+    trees.count=placed;trees.instanceMatrix.needsUpdate=true;
+    if(trees.instanceColor)trees.instanceColor.needsUpdate=true;
+    worldGroup.add(trees);
+  }
+  /* rocks */
+  {
+    const R=map.rocks;
+    const rocks=new THREE.InstancedMesh(rockGeo,
+      new THREE.MeshStandardMaterial({color:R.color,roughness:1,flatShading:true}),R.count);
+    const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
+    let placed=0,guard=0;
+    while(placed<R.count&&guard++<R.count*22){
+      const s=R.sample(),x=s[0],z=s[1],h=map.height(x,z);
+      if(h<R.minH||h>R.maxH)continue;
+      const sc=1.2+Math.random()*4.2;
+      e.set(Math.random()*3,Math.random()*3,Math.random()*3);q.setFromEuler(e);
+      m.compose(new THREE.Vector3(x,Math.max(h,(map.waterY??h)-1)+sc*0.25,z),q,
+        new THREE.Vector3(sc,sc*0.75,sc));
+      rocks.setMatrixAt(placed++,m);
+    }
+    rocks.count=placed;rocks.instanceMatrix.needsUpdate=true;worldGroup.add(rocks);
+  }
+  /* clouds on every map */
+  for(let i=0;i<22;i++){
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,transparent:true,
+      opacity:0.32+Math.random()*0.3,depthWrite:false}));
+    s.scale.set(700+Math.random()*1100,150+Math.random()*170,1);
+    s.position.set((Math.random()-0.5)*8200,1250+Math.random()*700,(Math.random()-0.5)*8200);
+    s.userData.drift=2+Math.random()*4;
+    mistSprites.push(s);worldGroup.add(s);
+  }
+  map.props(worldGroup);
+  setupBoat(map);
+}
+
+/* ================= per-map props ================= */
+function waterfall(group,x,z,height,width,faceAngle){
   const geo=new THREE.PlaneGeometry(width,height,1,24);
   const p=geo.attributes.position;
-  for(let i=0;i<p.count;i++){const t=(p.getY(i)/height)+0.5;p.setZ(i,-Math.pow(t,2)*85+Math.pow(1-t,2)*12);}
+  for(let i=0;i<p.count;i++){const t=(p.getY(i)/height)+0.5;
+    p.setZ(i,-Math.pow(t,2)*85+Math.pow(1-t,2)*12);}
   const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
     uniforms:{uTime:{value:0}},
     vertexShader:`varying vec2 vUv;void main(){vUv=uv;
@@ -449,40 +810,191 @@ function waterfall(x,z,height,width,faceAngle){
         gl_FragColor=vec4(vec3(0.93,0.98,1.0),a*0.82);}`});
   fallsMats.push(mat);
   const mesh=new THREE.Mesh(geo,mat);
-  mesh.position.set(x,height/2-4,z);mesh.rotation.y=faceAngle;
-  scene.add(mesh);
-  const spray=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,transparent:true,opacity:0.5,depthWrite:false}));
-  spray.scale.set(width*3.4,54,1);spray.position.set(x,16,z);scene.add(spray);
+  mesh.position.set(x,height/2-4,z);mesh.rotation.y=faceAngle;group.add(mesh);
+  const spray=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,transparent:true,
+    opacity:0.5,depthWrite:false}));
+  spray.scale.set(width*3.4,54,1);spray.position.set(x,16,z);group.add(spray);
   const foam=new THREE.Mesh(new THREE.CircleGeometry(width*1.9,26),
     new THREE.MeshBasicMaterial({map:softTex,transparent:true,opacity:0.55,depthWrite:false}));
-  foam.rotation.x=-Math.PI/2;foam.position.set(x,0.6,z);scene.add(foam);
+  foam.rotation.x=-Math.PI/2;foam.position.set(x,0.6,z);group.add(foam);
 }
-const stirlingZ=-620, bowenZ=-1180;
-waterfall(fjordX(stirlingZ)+fjordHalf(stirlingZ)-6,stirlingZ,300,27,-Math.PI/2+0.25);
-waterfall(fjordX(bowenZ)-fjordHalf(bowenZ)+6,bowenZ,380,34,Math.PI/2-0.2);
-waterfall(fjordX(-350)-fjordHalf(-350)+4,-350,190,9,Math.PI/2);
-waterfall(fjordX(-2050)+fjordHalf(-2050)-4,-2050,240,11,-Math.PI/2);
-
-const mistSprites=[];
-for(let i=0;i<18;i++){
-  const z=2300-i*190+Math.random()*90;
+function mistBand(group,x,y,z,w,h,opacity){
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,transparent:true,
-    opacity:0.10+Math.random()*0.13,depthWrite:false,color:0xeaf4f6}));
-  s.scale.set(900+Math.random()*900,120+Math.random()*130,1);
-  s.position.set(fjordX(z)+(Math.random()-0.5)*260,120+Math.random()*260,z);
+    opacity,depthWrite:false,color:0xeaf4f6}));
+  s.scale.set(w,h,1);s.position.set(x,y,z);
   s.userData.drift=(Math.random()-0.5)*3;
-  mistSprites.push(s);scene.add(s);
+  mistSprites.push(s);group.add(s);
 }
-for(let i=0;i<22;i++){
-  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,transparent:true,
-    opacity:0.35+Math.random()*0.3,depthWrite:false}));
-  s.scale.set(700+Math.random()*1100,150+Math.random()*170,1);
-  s.position.set((Math.random()-0.5)*8000,1150+Math.random()*650,(Math.random()-0.5)*8000);
-  s.userData.drift=2+Math.random()*4;
-  mistSprites.push(s);scene.add(s);
+function milfordProps(group){
+  waterfall(group,fjordX(-620)+fjordHalf(-620)-6,-620,300,27,-Math.PI/2+0.25);
+  waterfall(group,fjordX(-1180)-fjordHalf(-1180)+6,-1180,380,34,Math.PI/2-0.2);
+  waterfall(group,fjordX(-350)-fjordHalf(-350)+4,-350,190,9,Math.PI/2);
+  waterfall(group,fjordX(-2050)+fjordHalf(-2050)-4,-2050,240,11,-Math.PI/2);
+  for(let i=0;i<18;i++){
+    const z=2300-i*190+Math.random()*90;
+    mistBand(group,fjordX(z)+(Math.random()-0.5)*260,120+Math.random()*260,z,
+      900+Math.random()*900,120+Math.random()*130,0.10+Math.random()*0.13);
+  }
+}
+function tekapoProps(group){
+  /* Church of the Good Shepherd — stone nave, steep roof, tower, cross.
+     Built ~3x life size so it reads from the air. */
+  const church=new THREE.Group();
+  const stone=new THREE.MeshStandardMaterial({color:0x8d8578,roughness:0.95});
+  const roofM=new THREE.MeshStandardMaterial({color:0x4c4238,roughness:0.9});
+  const nave=new THREE.Mesh(new THREE.BoxGeometry(15,10,30),stone);
+  nave.position.y=5;church.add(nave);
+  const roofShape=new THREE.Shape();
+  roofShape.moveTo(-8.6,0);roofShape.lineTo(8.6,0);roofShape.lineTo(0,8.4);roofShape.closePath();
+  const roof=new THREE.Mesh(
+    new THREE.ExtrudeGeometry(roofShape,{depth:31,bevelEnabled:false}),roofM);
+  roof.position.set(0,10,-15.5);church.add(roof);
+  const tower=new THREE.Mesh(new THREE.BoxGeometry(7.5,19,7.5),stone);
+  tower.position.set(0,9.5,17);church.add(tower);
+  const spire=new THREE.Mesh(new THREE.ConeGeometry(5.6,9,4),roofM);
+  spire.position.set(0,23.5,17);spire.rotation.y=Math.PI/4;church.add(spire);
+  const crossM=new THREE.MeshStandardMaterial({color:0xe8e2d2,roughness:0.6});
+  const cv=new THREE.Mesh(new THREE.BoxGeometry(0.5,4.6,0.5),crossM);
+  cv.position.set(0,29.5,17);church.add(cv);
+  const ch=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.5,0.5),crossM);
+  ch.position.set(0,30,17);church.add(ch);
+  const win=new THREE.Mesh(new THREE.PlaneGeometry(5.5,7),
+    new THREE.MeshStandardMaterial({color:0xffd98a,emissive:0xcc8f3a,emissiveIntensity:0.85}));
+  win.position.set(0,5.6,-15.06);win.rotation.y=Math.PI;church.add(win);
+  church.position.set(330,Math.max(tekapoH(330,1660),1),1660);
+  church.rotation.y=0.5;group.add(church);
+  /* lupin fields along the south shore */
+  const lupinGeo=new THREE.ConeGeometry(1.15,3.6,6);
+  const lupins=new THREE.InstancedMesh(lupinGeo,
+    new THREE.MeshStandardMaterial({roughness:0.9}),2600);
+  const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),c=new THREE.Color();
+  const hues=[0.78,0.85,0.92,0.13,0.0];
+  let placed=0,guard=0;
+  while(placed<2600&&guard++<2600*20){
+    const x=(Math.random()-0.5)*1900,z=1250+Math.random()*720,h=tekapoH(x,z);
+    if(h<1.5||h>42)continue;
+    if(fbm(x*0.006+3,z*0.006)<0.38)continue;
+    const sc=0.9+Math.random()*1.5;
+    e.set(0,Math.random()*Math.PI*2,0);q.setFromEuler(e);
+    m.compose(new THREE.Vector3(x,h+1.4*sc,z),q,new THREE.Vector3(sc,sc,sc));
+    lupins.setMatrixAt(placed,m);
+    const hue=hues[Math.floor(Math.random()*hues.length)];
+    c.setHSL(hue,0.62,0.5+Math.random()*0.22);
+    lupins.setColorAt(placed,c);placed++;
+  }
+  lupins.count=placed;lupins.instanceMatrix.needsUpdate=true;
+  if(lupins.instanceColor)lupins.instanceColor.needsUpdate=true;
+  group.add(lupins);
+  for(let i=0;i<7;i++)
+    mistBand(group,(Math.random()-0.5)*700,90+Math.random()*160,-400-i*320,
+      1000+Math.random()*700,90+Math.random()*80,0.07+Math.random()*0.07);
+}
+function tongariroProps(group){
+  /* steam vents around Red Crater + Emerald Lakes: rising soft sprites */
+  const vents=[[700,-1050],[820,-1180],[640,-960],[980,-860],[1120,-900],
+               [430,-1250],[900,-1080],[1250,-1010]];
+  for(const [vx,vz] of vents){
+    const baseY=tongariroH(vx,vz);
+    for(let i=0;i<3;i++){
+      const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,transparent:true,
+        opacity:0.32,depthWrite:false,color:0xf4f8f6}));
+      const sc=70+Math.random()*90;
+      s.scale.set(sc,sc*1.25,1);
+      s.position.set(vx+(Math.random()-0.5)*40,baseY+30,vz+(Math.random()-0.5)*40);
+      s.userData.steam={baseY:baseY+24,rise:190+Math.random()*130,
+        speed:0.055+Math.random()*0.05,phase:Math.random()};
+      mistSprites.push(s);group.add(s);
+    }
+  }
+  mistBand(group,-500,980,-2100,1500,170,0.12);
+  mistBand(group,900,900,-1900,1300,150,0.10);
+}
+function sailboat(group,x,z,ry,sailColor){
+  const b=new THREE.Group();
+  const hull=new THREE.Mesh(new THREE.BoxGeometry(2.6,1.1,8.5),
+    new THREE.MeshStandardMaterial({color:0xf2f4f4,roughness:0.4}));
+  hull.position.y=0.4;b.add(hull);
+  const mast=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,11,6),
+    new THREE.MeshStandardMaterial({color:0x555c60,roughness:0.5}));
+  mast.position.y=6;b.add(mast);
+  const sailShape=new THREE.Shape();
+  sailShape.moveTo(0,0);sailShape.lineTo(0,9.6);sailShape.lineTo(4.6,0.6);sailShape.closePath();
+  const sail=new THREE.Mesh(new THREE.ShapeGeometry(sailShape),
+    new THREE.MeshStandardMaterial({color:sailColor,side:THREE.DoubleSide,roughness:0.85}));
+  sail.position.set(0.12,1.2,0);sail.rotation.y=Math.PI/2;b.add(sail);
+  b.position.set(x,0.2,z);b.rotation.y=ry;b.scale.setScalar(1.7);
+  group.add(b);
+}
+function bayProps(group){
+  /* Hole in the Rock — a real arch to fly through */
+  const arch=new THREE.Group();
+  const rockM=new THREE.MeshStandardMaterial({color:0x6d675c,roughness:1,flatShading:true});
+  const torus=new THREE.Mesh(new THREE.TorusGeometry(58,21,10,26,Math.PI),rockM);
+  torus.position.y=4;arch.add(torus);
+  for(const sx of[-58,58]){
+    const pillar=new THREE.Mesh(new THREE.DodecahedronGeometry(27,0),rockM);
+    pillar.position.set(sx,-6,0);pillar.scale.set(1,1.15,1.25);arch.add(pillar);
+  }
+  const cap=new THREE.Mesh(new THREE.DodecahedronGeometry(30,0),
+    new THREE.MeshStandardMaterial({color:0x3d7040,roughness:1,flatShading:true}));
+  cap.position.set(0,82,0);cap.scale.set(1.7,0.55,1.1);arch.add(cap);
+  arch.position.set(1430,0,-2380);
+  arch.rotation.y=0.65;               // opening faces the spawn approach
+  group.add(arch);
+  /* Cape Brett lighthouse */
+  const lh=new THREE.Group();
+  const lhBody=new THREE.Mesh(new THREE.CylinderGeometry(4.2,5.4,26,12),
+    new THREE.MeshStandardMaterial({color:0xf4f2ec,roughness:0.7}));
+  lhBody.position.y=13;lh.add(lhBody);
+  const lhTop=new THREE.Mesh(new THREE.CylinderGeometry(3,3,4.5,10),
+    new THREE.MeshStandardMaterial({color:0x2c3438,roughness:0.5}));
+  lhTop.position.y=28;lh.add(lhTop);
+  lh.position.set(2330,Math.max(bayH(2330,-1720),2),-1720);
+  group.add(lh);
+  const sails=[[-420,620,0.7,0xffffff],[480,180,2.4,0xf6e8c8],[-980,-420,1.2,0xffffff],
+               [760,-820,3.4,0xdcecf4],[120,-1500,0.3,0xffffff],[-260,1380,2.0,0xf2d8d8]];
+  for(const [x,z,ry,col] of sails)sailboat(group,x,z,ry,col);
+}
+function queenstownProps(group){
+  /* town: instanced blocks on the bay shore */
+  const COUNT=340;
+  const town=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),
+    new THREE.MeshStandardMaterial({roughness:0.85}),COUNT);
+  const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),c=new THREE.Color();
+  let placed=0,guard=0;
+  while(placed<COUNT&&guard++<COUNT*30){
+    const x=760+Math.random()*620,z=330+Math.random()*760,h=queenstownH(x,z);
+    if(h<2||h>150)continue;
+    const w=16+Math.random()*26,d=16+Math.random()*26,ht=11+Math.random()*30;
+    e.set(0,0.5+(Math.random()-0.5)*0.5,0);q.setFromEuler(e);
+    m.compose(new THREE.Vector3(x,h+ht/2-2,z),q,new THREE.Vector3(w,ht,d));
+    town.setMatrixAt(placed,m);
+    c.setHSL(0.08+Math.random()*0.55,0.14+Math.random()*0.25,0.62+Math.random()*0.26);
+    town.setColorAt(placed,c);placed++;
+  }
+  town.count=placed;town.instanceMatrix.needsUpdate=true;
+  if(town.instanceColor)town.instanceColor.needsUpdate=true;
+  group.add(town);
+  /* Skyline gondola: cable + cabins up Bob's Peak */
+  const a=new THREE.Vector3(920,queenstownH(920,820)+16,820);
+  const b=new THREE.Vector3(1080,queenstownH(1080,1080)+14,1080);
+  const cableGeo=new THREE.BufferGeometry().setFromPoints([a,b]);
+  group.add(new THREE.Line(cableGeo,new THREE.LineBasicMaterial({color:0x22282c})));
+  const cabinM=new THREE.MeshStandardMaterial({color:0xc23b2e,roughness:0.5});
+  for(let i=1;i<=4;i++){
+    const p=a.clone().lerp(b,i/5);
+    const cabin=new THREE.Mesh(new THREE.BoxGeometry(4.5,5,4.5),cabinM);
+    cabin.position.copy(p);cabin.position.y-=4;group.add(cabin);
+  }
+  const terminal=new THREE.Mesh(new THREE.BoxGeometry(46,17,34),
+    new THREE.MeshStandardMaterial({color:0xe8e2d4,roughness:0.8}));
+  terminal.position.set(b.x,b.y+4,b.z);group.add(terminal);
+  for(let i=0;i<6;i++)
+    mistBand(group,(Math.random()-0.5)*900,260+Math.random()*220,-300-i*380,
+      900+Math.random()*700,100+Math.random()*90,0.07+Math.random()*0.07);
 }
 
-/* ================= ambient boat ================= */
+/* ================= ambient boat (shared, per-map route) ================= */
 const boat=new THREE.Group();
 {
   const white=new THREE.MeshStandardMaterial({color:0xf4f7f7,roughness:0.32,metalness:0.05});
@@ -491,10 +1003,10 @@ const boat=new THREE.Group();
   const secs=14,across=[[-1,0.78],[-0.94,0.28],[-0.55,-0.18],[0,-0.34],[0.55,-0.18],[0.94,0.28],[1,0.78]];
   const verts=[],idx=[];
   for(let i=0;i<=secs;i++){
-    const t=i/secs, z=(t-0.5)*7.4;
+    const t=i/secs,z=(t-0.5)*7.4;
     const w=1.28*Math.pow(Math.sin(Math.PI*(0.14+0.72*t)),0.62)*(t>0.86?(1-(t-0.86)*5.4):1);
     const rise=t>0.8?Math.pow((t-0.8)*3.4,2)*0.34:0;
-    for(const [ax,ay] of across) verts.push(ax*Math.max(w,0.03),ay+rise,z);
+    for(const [ax,ay] of across)verts.push(ax*Math.max(w,0.03),ay+rise,z);
   }
   const A=across.length;
   for(let i=0;i<secs;i++)for(let j=0;j<A-1;j++){
@@ -502,7 +1014,8 @@ const boat=new THREE.Group();
   const hullGeo=new THREE.BufferGeometry();
   hullGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
   hullGeo.setIndex(idx);hullGeo.computeVertexNormals();
-  boat.add(new THREE.Mesh(hullGeo,new THREE.MeshStandardMaterial({color:0xf4f7f7,roughness:0.3,side:THREE.DoubleSide})));
+  boat.add(new THREE.Mesh(hullGeo,new THREE.MeshStandardMaterial(
+    {color:0xf4f7f7,roughness:0.3,side:THREE.DoubleSide})));
   const stripe=new THREE.Mesh(new THREE.BoxGeometry(2.34,0.16,4.6),teal);
   stripe.position.set(0,0.52,-0.7);boat.add(stripe);
   const deck=new THREE.Mesh(new THREE.BoxGeometry(2.1,0.1,5.6),
@@ -533,7 +1046,7 @@ const boat=new THREE.Group();
   cap.position.set(0.28,2.33,-0.15);boat.add(cap);
   scene.add(boat);
 }
-const WAKE_N=90,wakePts=[];
+const WAKE_N=90;let wakePts=[];
 const wakeGeo=new THREE.BufferGeometry();
 wakeGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(WAKE_N*2*3),3));
 wakeGeo.setAttribute('aA',new THREE.BufferAttribute(new Float32Array(WAKE_N*2),1));
@@ -546,6 +1059,63 @@ const wake=new THREE.Mesh(wakeGeo,new THREE.ShaderMaterial({transparent:true,dep
     void main(){vA=aA;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
   fragmentShader:`varying float vA;void main(){gl_FragColor=vec4(0.95,0.99,0.98,vA);}`}));
 wake.frustumCulled=false;scene.add(wake);
+const boatState={route:null,loop:false,speed:7.5,idx:1,dir:1,
+  pos:new THREE.Vector3(),heading:0,wakeTimer:0};
+function setupBoat(map){
+  wakePts=[];
+  if(!map.boat){boat.visible=false;wake.visible=false;boatState.route=null;return;}
+  boat.visible=true;wake.visible=true;
+  boat.scale.setScalar(map.boat.scale);
+  boatState.route=map.boat.route;boatState.loop=map.boat.loop;
+  boatState.speed=map.boat.speed;boatState.idx=1;boatState.dir=1;
+  boatState.pos.set(map.boat.route[0][0],0,map.boat.route[0][1]);
+  const n=map.boat.route[1];
+  boatState.heading=Math.atan2(n[0]-boatState.pos.x,n[1]-boatState.pos.z);
+}
+function updateBoat(dt,t){
+  if(!boatState.route)return;
+  const route=boatState.route,target=route[boatState.idx];
+  const dx=target[0]-boatState.pos.x,dz=target[1]-boatState.pos.z;
+  const dist=Math.hypot(dx,dz),stepLen=boatState.speed*dt;
+  if(dist<Math.max(stepLen,6)){
+    if(boatState.loop)boatState.idx=(boatState.idx+1)%route.length;
+    else{
+      boatState.idx+=boatState.dir;
+      if(boatState.idx>=route.length-1){boatState.idx=route.length-1;boatState.dir=-1;}
+      if(boatState.idx<=0){boatState.idx=0;boatState.dir=1;}
+      boatState.idx+=boatState.dir;
+    }
+  }else{
+    boatState.pos.x+=dx/dist*stepLen;boatState.pos.z+=dz/dist*stepLen;
+    let dh=Math.atan2(dx,dz)-boatState.heading;
+    while(dh>Math.PI)dh-=Math.PI*2;while(dh<-Math.PI)dh+=Math.PI*2;
+    boatState.heading+=dh*Math.min(1,dt*0.9);
+  }
+  const y=(currentMap.waterY||0)+0.32*boat.scale.x+Math.sin(t*0.9)*0.09;
+  boat.position.set(boatState.pos.x,y,boatState.pos.z);
+  boat.rotation.y=boatState.heading;
+  boat.rotation.z=Math.sin(t*0.7)*0.022;
+  boat.rotation.x=-0.028+Math.sin(t*1.1)*0.012;
+  boatState.wakeTimer-=dt;
+  if(boatState.wakeTimer<=0){
+    boatState.wakeTimer=0.14;
+    wakePts.unshift({x:boatState.pos.x,z:boatState.pos.z,age:0,dir:boatState.heading});
+    if(wakePts.length>WAKE_N)wakePts.pop();
+  }
+  const posA=wakeGeo.attributes.position,alphaA=wakeGeo.attributes.aA;
+  const wy=(currentMap.waterY||0)+0.42;
+  for(let i=0;i<WAKE_N;i++){
+    const p=wakePts[Math.min(i,wakePts.length-1)]||
+      {x:boatState.pos.x,z:boatState.pos.z,age:9,dir:0};
+    if(wakePts[i])wakePts[i].age+=dt;
+    const wdt=(1.4+p.age*2.6)*boat.scale.x,px=Math.cos(p.dir),pz=-Math.sin(p.dir);
+    posA.setXYZ(i*2,p.x-px*wdt,wy,p.z-pz*wdt);
+    posA.setXYZ(i*2+1,p.x+px*wdt,wy,p.z+pz*wdt);
+    const a=Math.max(0,0.5-p.age*0.11);
+    alphaA.setX(i*2,a);alphaA.setX(i*2+1,a);
+  }
+  posA.needsUpdate=true;alphaA.needsUpdate=true;
+}
 
 /* ================= drone ================= */
 const drone=new THREE.Group();
@@ -571,7 +1141,8 @@ const rotors=[];
     motor.position.set(sx*0.82,0.16,sz*0.82);drone.add(motor);
     const rotor=new THREE.Group();rotor.position.set(sx*0.82,0.28,sz*0.82);
     const disc=new THREE.Mesh(new THREE.CircleGeometry(0.52,26),
-      new THREE.MeshBasicMaterial({color:0x11181c,transparent:true,opacity:0.20,side:THREE.DoubleSide,depthWrite:false}));
+      new THREE.MeshBasicMaterial({color:0x11181c,transparent:true,opacity:0.20,
+        side:THREE.DoubleSide,depthWrite:false}));
     disc.rotation.x=-Math.PI/2;rotor.add(disc);
     for(let b=0;b<2;b++){
       const blade=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.012,0.09),darkM);
@@ -591,19 +1162,12 @@ const rotors=[];
   scene.add(drone);
 }
 const droneShadow=new THREE.Mesh(new THREE.CircleGeometry(1.7,22),
-  new THREE.MeshBasicMaterial({map:softTex,color:0x000000,transparent:true,opacity:0.3,depthWrite:false}));
+  new THREE.MeshBasicMaterial({map:softTex,color:0x000000,transparent:true,
+    opacity:0.3,depthWrite:false}));
 droneShadow.rotation.x=-Math.PI/2;scene.add(droneShadow);
 
-/* ================= landmarks ================= */
-const POIS=[
-  {name:'Dale Point',sub:'The mouth of the sound',z:2050,off:0,r:330},
-  {name:'Anita Bay',sub:'Where the fjord narrows',z:1250,off:-120,r:330},
-  {name:'Stirling Falls',sub:'155 m of falling water',z:stirlingZ,off:190,r:360},
-  {name:'Harrison Cove',sub:'A sheltered anchorage',z:-880,off:130,r:330},
-  {name:'Bowen Falls',sub:'The tallest falls in the sound',z:bowenZ,off:-170,r:380},
-  {name:'Mitre Peak',sub:'Rahotu — 1,692 m above the water',z:-1620,off:-60,r:460},
-];
-for(const p of POIS){p.x=fjordX(p.z)+p.off;p.done=false;}
+/* ================= landmarks / checklist / toast ================= */
+let POIS=[];
 const checkEl=document.getElementById('checkitems');
 function renderChecklist(){
   checkEl.textContent='';
@@ -616,7 +1180,6 @@ function renderChecklist(){
     checkEl.appendChild(row);
   }
 }
-renderChecklist();
 let toastTimer=0;
 function toast(name,sub){
   document.getElementById('toastname').textContent=name;
@@ -624,6 +1187,10 @@ function toast(name,sub){
   const t=document.getElementById('toast');t.classList.add('show');
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3400);
 }
+buildWorld(currentMap);
+POIS=currentMap.landmarks.map(p=>({...p,done:false}));
+renderChecklist();
+
 
 /* ================= flight + input =================
    Real FPV acro. Mode 2: left stick vertical = throttle (sticky, absolute
@@ -635,18 +1202,17 @@ function toast(name,sub){
    and quadratic drag, so leaning at hover throttle sinks and inverted
    throttle drives you down. ANGLE mode is the same physics with an
    auto-level attitude controller (manual throttle still). */
-const spawnZ=1900;
 const GRAV=9.81,HOVER_THR=0.45,TMAX=GRAV/HOVER_THR;   // hover at 45% throttle
 const MAX_RATE=450*Math.PI/180,EXPO=0.30;              // deg/s at full stick
 const DRAG_H=0.0018,DRAG_V=0.0055;                     // quadratic drag /m
 const ANGLE_MAX=50*Math.PI/180;
 const expo=x=>{const a=Math.abs(x);return a<0.03?0:Math.sign(x)*((1-EXPO)*a+EXPO*a*a*a);};
 const state={
-  pos:new THREE.Vector3(fjordX(spawnZ)+40,52,spawnZ),
+  pos:new THREE.Vector3(currentMap.spawn.x,currentMap.spawn.y,currentMap.spawn.z),
   vel:new THREE.Vector3(),
-  quat:new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.PI,0)),
-  yaw:Math.PI,                 // heading psi: nose dir = (sin psi, 0, cos psi)
-  throttle:HOVER_THR,mode:'acro',started:false,crashed:false,
+  quat:new THREE.Quaternion().setFromEuler(new THREE.Euler(0,currentMap.spawn.yaw,0)),
+  yaw:currentMap.spawn.yaw,    // heading psi: nose dir = (sin psi, 0, cos psi)
+  throttle:HOVER_THR,mode:'acro',started:false,paused:false,crashed:false,
   pitchVis:0,rollVis:0,
 };
 const input={throttle:HOVER_THR,yaw:0,pitch:0,roll:0};
@@ -656,6 +1222,9 @@ addEventListener('keydown',e=>{keys[e.code]=true;
   if(e.code==='KeyC')cycleCamera();
   if(e.code==='KeyM')toggleMode();
   if(e.code==='KeyX')resetFlight();
+  if(e.code==='KeyN')openMaps();
+  const digit=/^Digit([1-5])$/.exec(e.code);
+  if(digit){openMaps();applyMap(Number(digit[1])-1);}
   if(['ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();});
 addEventListener('keyup',e=>keys[e.code]=false);
 
@@ -691,6 +1260,55 @@ syncThrottleKnob();
 
 let camMode=0;const CAM_NAMES=['CHASE','VISTA','FPV'];
 let camYaw=0,camPitch=0.15,camDist=30,lastDrag=-10;
+/* ---- map switching: rebuild world, reset to that map's spawn vista.
+   Mode, camera, rotation and stick bindings are untouched. ---- */
+function refreshMapUI(){
+  document.getElementById('title').textContent=currentMap.name;
+  document.getElementById('subtitle').textContent=currentMap.sub;
+  document.getElementById('ovtitle').textContent=currentMap.name;
+  document.getElementById('ovsub').textContent=currentMap.sub;
+  document.getElementById('ovdesc').innerHTML=currentMap.desc;
+  document.getElementById('flybtn').textContent=
+    (state.started?'FLY · ':'ARM · TAKE OFF · ')+currentMap.short.toUpperCase();
+  document.getElementById('completebig').textContent=currentMap.short+' complete';
+  document.querySelectorAll('.mapbtn').forEach((el,i)=>
+    el.classList.toggle('sel',MAPS[i]===currentMap));
+}
+function applyMap(i){
+  currentMap=MAPS[clamp(i,0,MAPS.length-1)];
+  buildWorld(currentMap);
+  POIS=currentMap.landmarks.map(p=>({...p,done:false}));
+  renderChecklist();
+  const sp=currentMap.spawn;
+  state.pos.set(sp.x,sp.y,sp.z);state.vel.set(0,0,0);
+  state.yaw=sp.yaw;state.quat.setFromEuler(new THREE.Euler(0,sp.yaw,0));
+  state.throttle=HOVER_THR;syncThrottleKnob();
+  state.crashed=false;document.getElementById('crash').style.display='none';
+  document.getElementById('complete').style.display='none';
+  camYaw=0;camPitch=0.15;
+  refreshMapUI();
+}
+function openMaps(){
+  if(state.started)state.paused=true;
+  document.body.classList.add('picker-open');
+  document.getElementById('overlay').style.display='flex';
+  refreshMapUI();
+}
+{
+  const picker=document.getElementById('mappicker');
+  MAPS.forEach((map,i)=>{
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='mapbtn';btn.dataset.map=map.id;
+    const b=document.createElement('b');b.textContent=(i+1)+' · '+map.short;
+    const sp=document.createElement('span');sp.textContent=map.sub;
+    btn.appendChild(b);btn.appendChild(sp);
+    btn.addEventListener('click',()=>applyMap(i));
+    picker.appendChild(btn);
+  });
+  document.getElementById('mapsbtn').addEventListener('click',openMaps);
+  document.body.classList.add('picker-open');
+  refreshMapUI();
+}
 const pointers=new Map();let pinchDist=0;
 const cvs=renderer.domElement;
 cvs.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -714,6 +1332,14 @@ const endPointer=e=>pointers.delete(e.pointerId);
 cvs.addEventListener('pointerup',endPointer);cvs.addEventListener('pointercancel',endPointer);
 cvs.addEventListener('wheel',e=>{camDist=clamp(camDist*(1+Math.sign(e.deltaY)*0.09),9,140);},{passive:true});
 function perfNow(){return performance.now()/1000;}
+function checkLandmarks(){
+  for(const p of POIS){
+    if(!p.done&&Math.hypot(state.pos.x-p.x,state.pos.z-p.z)<p.r){
+      p.done=true;renderChecklist();toast(p.name,p.sub);
+      if(POIS.every(q=>q.done))document.getElementById('complete').style.display='block';
+    }
+  }
+}
 function cycleCamera(){
   camMode=(camMode+1)%3;
   document.getElementById('cambtn').textContent='CAMERA · '+CAM_NAMES[camMode];
@@ -731,8 +1357,7 @@ function toggleMode(){
 document.getElementById('modebtn').addEventListener('click',toggleMode);
 function resetFlight(){
   if(!state.started)return;
-  const ground=Math.max(terrainH(state.pos.x,state.pos.z),0);
-  state.pos.y=ground+60;
+  state.pos.y=groundY(state.pos.x,state.pos.z)+60;
   state.vel.set(0,0,0);
   state.quat.setFromEuler(new THREE.Euler(0,state.yaw,0));
   state.throttle=HOVER_THR;syncThrottleKnob();
@@ -742,16 +1367,22 @@ function resetFlight(){
 document.getElementById('resetbtn').addEventListener('click',resetFlight);
 document.getElementById('respawnbtn').addEventListener('click',resetFlight);
 document.getElementById('flybtn').addEventListener('click',()=>{
-  state.started=true;document.body.classList.add('flying');
+  const firstArm=!state.started;
+  state.started=true;state.paused=false;document.body.classList.add('flying');
+  document.body.classList.remove('picker-open');
   document.getElementById('overlay').style.display='none';
-  state.vel.set(0,0,0);
-  state.quat.setFromEuler(new THREE.Euler(0,Math.PI,0));state.yaw=Math.PI;
-  state.throttle=HOVER_THR;syncThrottleKnob();
-  toast('Armed · '+state.mode.toUpperCase(),'Throttle at hover 45% — sticks command rate');
+  if(firstArm){
+    const sp=currentMap.spawn;
+    state.pos.set(sp.x,sp.y,sp.z);state.vel.set(0,0,0);
+    state.quat.setFromEuler(new THREE.Euler(0,sp.yaw,0));state.yaw=sp.yaw;
+    state.throttle=HOVER_THR;syncThrottleKnob();
+  }
+  toast(currentMap.short+' · '+state.mode.toUpperCase(),
+    'Throttle at hover 45% — sticks command rate');
   // Progressive enhancement only: where the host allows it (not the iOS
   // webview), go fullscreen and lock landscape. Every failure is silent —
   // the rotated stage is the real landscape path.
-  if(coarsePointer()&&!document.fullscreenElement){
+  if(firstArm&&coarsePointer()&&!document.fullscreenElement){
     const lock=()=>{try{
       const q=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');
       if(q&&q.catch)q.catch(()=>{});
@@ -831,12 +1462,13 @@ function physicsStep(h){
   _accel.y-=DRAG_V*sp*state.vel.y;
   state.vel.addScaledVector(_accel,h);
   state.pos.addScaledVector(state.vel,h);
-  if(state.pos.x<-3400||state.pos.x>3400){state.pos.x=clamp(state.pos.x,-3400,3400);state.vel.x=0;}
-  if(state.pos.z<-3400||state.pos.z>3400){state.pos.z=clamp(state.pos.z,-3400,3400);state.vel.z=0;}
-  if(state.pos.y>1900){state.pos.y=1900;if(state.vel.y>0)state.vel.y=0;}
+  const B=currentMap.bounds;
+  if(state.pos.x<-B||state.pos.x>B){state.pos.x=clamp(state.pos.x,-B,B);state.vel.x=0;}
+  if(state.pos.z<-B||state.pos.z>B){state.pos.z=clamp(state.pos.z,-B,B);state.vel.z=0;}
+  if(state.pos.y>currentMap.ceil){state.pos.y=currentMap.ceil;if(state.vel.y>0)state.vel.y=0;}
   // Ground / water contact. Hard impact (or fast inverted contact) crashes;
   // gentle contact slides/bounces and never wedges.
-  const ground=Math.max(terrainH(state.pos.x,state.pos.z),0);
+  const ground=groundY(state.pos.x,state.pos.z);
   if(state.pos.y<ground+1.4){
     const gx=(terrainH(state.pos.x+6,state.pos.z)-terrainH(state.pos.x-6,state.pos.z))/12;
     const gz=(terrainH(state.pos.x,state.pos.z+6)-terrainH(state.pos.x,state.pos.z-6))/12;
@@ -856,37 +1488,6 @@ function physicsStep(h){
   state.yaw=headingPsi();
 }
 
-/* ================= boat cruise ================= */
-let boatZ=1420,boatDir=-1,boatWakeTimer=0;
-function updateBoat(dt,t){
-  boatZ+=boatDir*7.5*dt;
-  if(boatZ<-1950)boatDir=1; if(boatZ>2050)boatDir=-1;
-  const x=fjordX(boatZ)+70*Math.sin(boatZ*0.001);
-  const aheadZ=boatZ+boatDir*30;
-  const aheadX=fjordX(aheadZ)+70*Math.sin(aheadZ*0.001);
-  boat.position.set(x,0.32+Math.sin(t*0.9)*0.09,boatZ);
-  boat.rotation.y=Math.atan2(aheadX-x,aheadZ-boatZ);
-  boat.rotation.z=Math.sin(t*0.7)*0.022;
-  boat.rotation.x=-0.028+Math.sin(t*1.1)*0.012;
-  boatWakeTimer-=dt;
-  if(boatWakeTimer<=0){
-    boatWakeTimer=0.14;
-    wakePts.unshift({x,z:boatZ,age:0,dir:boat.rotation.y});
-    if(wakePts.length>WAKE_N)wakePts.pop();
-  }
-  const posA=wakeGeo.attributes.position,alphaA=wakeGeo.attributes.aA;
-  for(let i=0;i<WAKE_N;i++){
-    const p=wakePts[Math.min(i,wakePts.length-1)]||{x,z:boatZ,age:9,dir:0};
-    if(wakePts[i])wakePts[i].age+=dt;
-    const wdt=1.4+p.age*2.6,px=Math.cos(p.dir),pz=-Math.sin(p.dir);
-    posA.setXYZ(i*2,p.x-px*wdt,0.42,p.z-pz*wdt);
-    posA.setXYZ(i*2+1,p.x+px*wdt,0.42,p.z+pz*wdt);
-    const a=Math.max(0,0.5-p.age*0.11);
-    alphaA.setX(i*2,a);alphaA.setX(i*2+1,a);
-  }
-  posA.needsUpdate=true;alphaA.needsUpdate=true;
-}
-
 /* ================= main loop ================= */
 const speedEl=document.getElementById('speed'),altEl=document.getElementById('altcompass');
 const DIRS=['N','NE','E','SE','S','SW','W','NW'];
@@ -900,21 +1501,16 @@ const _qCam=new THREE.Quaternion().setFromEuler(new THREE.Euler(-FPV_TILT,0,0))
 const _camOff=new THREE.Vector3();
 function step(dt){
   elapsed+=dt;
-  refreshInput(state.started?dt:0);
-  if(state.started){
+  refreshInput(state.started&&!state.paused?dt:0);
+  if(state.started&&!state.paused){
     // Fixed 240 Hz substeps: at ~110 m/s that's <0.5 m per step, so terrain
     // and water contact can't tunnel.
     physAcc=Math.min(physAcc+dt,0.3);
     const h=1/240;
     while(physAcc>=h){physicsStep(h);physAcc-=h;}
-    for(const p of POIS){
-      if(!p.done&&Math.hypot(state.pos.x-p.x,state.pos.z-p.z)<p.r){
-        p.done=true;renderChecklist();toast(p.name,p.sub);
-        if(POIS.every(q=>q.done))document.getElementById('complete').style.display='block';
-      }
-    }
-  } else {
-    state.pos.y=52+Math.sin(elapsed*0.5)*3;
+    checkLandmarks();
+  } else if(!state.started) {
+    state.pos.y=currentMap.spawn.y+Math.sin(elapsed*0.5)*3;
   }
 
   bodyAxes();
@@ -924,7 +1520,7 @@ function step(dt){
   drone.quaternion.copy(state.quat);
   const spin=state.crashed?0:(state.started?14+state.throttle*76:26);
   rotors.forEach((r,i)=>r.rotation.y+=dt*spin*(i%2?1:-1));
-  droneShadow.position.set(state.pos.x,Math.max(terrainH(state.pos.x,state.pos.z),0)+0.5,state.pos.z);
+  droneShadow.position.set(state.pos.x,groundY(state.pos.x,state.pos.z)+0.5,state.pos.z);
   const shAlt=state.pos.y-droneShadow.position.y;
   droneShadow.material.opacity=clamp(0.34-shAlt*0.0016,0,0.34);
   const shScale=1+shAlt*0.012;droneShadow.scale.set(shScale,shScale,1);
@@ -932,10 +1528,19 @@ function step(dt){
   updateBoat(dt,elapsed);
   waterUniforms.uTime.value=elapsed;
   for(const m of fallsMats)m.uniforms.uTime.value=elapsed;
-  for(const s of mistSprites){s.position.x+=s.userData.drift*dt;
-    if(s.position.x>4200)s.position.x=-4200;}
+  for(const s of mistSprites){
+    if(s.userData.steam){
+      const st=s.userData.steam;
+      const ph=(elapsed*st.speed+st.phase)%1;
+      s.position.y=st.baseY+ph*st.rise;
+      s.material.opacity=0.34*Math.sin(ph*Math.PI);
+    }else{
+      s.position.x+=(s.userData.drift||0)*dt;
+      if(s.position.x>4300)s.position.x=-4300;
+    }
+  }
 
-  if(!state.started&&perfNow()-lastDrag>3)camYaw+=dt*0.055;
+  if((!state.started||state.paused)&&perfNow()-lastDrag>3)camYaw+=dt*0.055;
   else if(state.started&&perfNow()-lastDrag>9&&Math.hypot(state.vel.x,state.vel.z)<2)camYaw+=dt*0.04;
   // FOV widens with speed (FPV base wider, like a real FPV cam).
   const speed=state.vel.length();
@@ -958,7 +1563,7 @@ function step(dt){
       state.pos.x+Math.sin(cy)*Math.cos(pitch)*dist,
       state.pos.y+Math.sin(pitch)*dist+2.5,
       state.pos.z+Math.cos(cy)*Math.cos(pitch)*dist);
-    const camGround=Math.max(terrainH(camera.position.x,camera.position.z),0)+3;
+    const camGround=groundY(camera.position.x,camera.position.z)+3;
     if(camera.position.y<camGround)camera.position.y=camGround;
     camTarget.copy(state.pos);camTarget.y+=1.2;
     camera.up.set(0,1,0);
@@ -993,7 +1598,13 @@ requestAnimationFrame(loop);
    touching flight state, so flipping mid-flight never resets the run. */
 
 window.__game={
-  state,input,POIS,stick,fps:0,timeScale:1,
+  state,input,stick,fps:0,timeScale:1,
+  get POIS(){return POIS;},
+  get currentMap(){return currentMap.id;},
+  maps:MAPS.map(m=>({id:m.id,name:m.name,short:m.short,
+    spawn:{...m.spawn},landmarks:m.landmarks.map(p=>p.name)})),
+  selectMap(i){applyMap(i);},
+  openMaps,
   consts:{HOVER_THR,TMAX,MAX_RATE_DEG:450,EXPO,DRAG_H,DRAG_V},
   get rotated(){return rotated;},
   get stageSize(){return [stageW,stageH];},
@@ -1026,7 +1637,8 @@ window.__game={
   simulate(seconds){
     refreshInput(0);
     const h=1/240,n=Math.round(seconds/h);
-    for(let i=0;i<n;i++)physicsStep(h);
+    for(let i=0;i<n;i++){physicsStep(h);if(i%12===11)checkLandmarks();}
+    checkLandmarks();
   },
   terrainH,fjordX,
 }
