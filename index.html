@@ -143,7 +143,7 @@
   <p style="margin-top:10px;font-size:12px">Real FPV <b>acro</b>: sticks command <b>rotation rate</b> — release and attitude holds, no auto-level.
      <b>Left</b> sticky throttle (hover ≈ 45%) + yaw · <b>Right</b> pitch + roll · drag orbit · pinch zoom<br>
      Desktop: <b>WASD</b> pitch/roll · <b>R/F</b> throttle · <b>Q/E</b> yaw · <b>C</b> camera ·
-     <b>M</b> mode · <b>1–5</b> maps · <b>X</b> reset</p>
+     <b>M</b> mode · <b>1–6</b> maps · <b>X</b> reset</p>
   <p id="turnhint" style="margin-top:8px"><b>Turn your phone sideways</b> for full-screen landscape.</p>
   <button id="flybtn">ARM · TAKE OFF</button>
 </div>
@@ -81117,6 +81117,93 @@ function queenstownPalette(x,y,z,ny,tmp){
   return 0.92+0.15*n;
 }
 
+
+/* ---- Rotorua geothermal country ----
+   Compressed/stylized: Wai-O-Tapu's Champagne Pool, Whakarewarewa's Pohutu
+   geyser and the redwoods are pulled into one steaming valley south of
+   Lake Rotorua, Mokoia Island in the lake, Mount Tarawera the far hero. */
+const ROTORUA_FLATS=[   // sinter flats, flattened so pools sit level
+  {x:-650,z:1450,r:460,y:34},{x:150,z:950,r:440,y:29},
+  {x:-180,z:1180,r:310,y:31},{x:620,z:1320,r:310,y:33},
+  {x:-1050,z:1050,r:270,y:36},{x:420,z:700,r:250,y:28},
+];
+const ROTORUA_POOLS=[   // orange mineral rim disc + milky turquoise centre
+  {x:-650,z:1450,r:238,y:36.4,deep:0xc96a1e,shallow:0xe89a3a,sky:0xf2d8a8},
+  {x:-650,z:1450,r:186,y:37.0,deep:0x2fa8a0,shallow:0x7fd8c8,sky:0xd8f2e8},
+  {x:245,z:865,r:98,y:31.4,deep:0xc96a1e,shallow:0xe89a3a,sky:0xf2d8a8},
+  {x:245,z:865,r:72,y:32.0,deep:0x35b3a4,shallow:0x8fe0d0,sky:0xd8f2e8},
+  {x:-180,z:1180,r:124,y:33.4,deep:0xc96a1e,shallow:0xe89a3a,sky:0xf2d8a8},
+  {x:-180,z:1180,r:94,y:34.0,deep:0x2fa8a0,shallow:0x7fd8c8,sky:0xd8f2e8},
+  {x:620,z:1320,r:108,y:35.4,deep:0xc96a1e,shallow:0xe89a3a,sky:0xf2d8a8},
+  {x:620,z:1320,r:80,y:36.0,deep:0x35b3a4,shallow:0x8fe0d0,sky:0xd8f2e8},
+  {x:-1050,z:1050,r:92,y:38.4,deep:0xc96a1e,shallow:0xe89a3a,sky:0xf2d8a8},
+  {x:-1050,z:1050,r:66,y:39.0,deep:0x2fa8a0,shallow:0x7fd8c8,sky:0xd8f2e8},
+  {x:420,z:700,r:82,y:30.4,deep:0xc96a1e,shallow:0xe89a3a,sky:0xf2d8a8},
+  {x:420,z:700,r:58,y:31.0,deep:0x35b3a4,shallow:0x8fe0d0,sky:0xd8f2e8},
+];
+const ROTORUA_PEAKS=[
+  {x:1750,z:-2600,h:980,r:1350,pow:1.7,jagged:0.3},     // Mount Tarawera hero
+  {x:1100,z:-2900,h:620,r:950,jagged:0.25},
+  {x:2400,z:-2100,h:700,r:980,jagged:0.25},
+  {x:-2400,z:-500,h:540,r:1250},{x:-2650,z:900,h:470,r:1150},
+  {x:-1900,z:2650,h:450,r:1200},{x:1900,z:2500,h:500,r:1200},
+  {x:1150,z:600,h:215,r:800,pow:1.5},                   // redwoods hill
+  {x:-2500,z:-2100,h:620,r:1250},
+];
+function rotoruaH(x,z){
+  const q=Math.hypot(x/1900,(z+1300)/1150);              // Lake Rotorua ellipse
+  let land=42+115*smooth(200,2400,z);                    // hills rise south
+  land+=(fbm(x*0.0015+7,z*0.0015)-0.5)*150;              // rolling green country
+  land+=(fbm(x*0.007,z*0.007)-0.5)*22;
+  for(const p of ROTORUA_PEAKS)land+=peakH(x,z,p);
+  const k=smooth(0.94,1.14,q);
+  let h=-26*(1-k)+land*k;
+  h+=peakH(x,z,{x:350,z:-1050,h:175,r:540,pow:1.5});    // Mokoia Island dome
+  { // steaming valley corridor: spawn -> Pohutu -> lakefront, sightline open
+    const d=distPath(x,z,[[-250,2150],[-350,1650],[0,1100],[-100,400],[-150,70]]);
+    const target=30+72*smooth(400,2150,z),b=smooth(680,280,d)*0.78;
+    h=h*(1-b)+target*b;
+  }
+  for(const f of ROTORUA_FLATS){                         // geothermal flats
+    const d=Math.hypot(x-f.x,z-f.z),b=smooth(f.r,f.r*0.55,d)*0.97;
+    h=h*(1-b)+f.y*b;
+  }
+  { const d=Math.hypot(x+150,z-70),b=smooth(420,190,d)*0.85;   // Government Gardens
+    h=h*(1-b)+26*b; }
+  { const d=Math.hypot(x+250,z-2150),b=smooth(420,200,d)*0.8;  // spawn clearing
+    h=h*(1-b)+112*b; }
+  return h;
+}
+const RP={deep:C(0x14424a),sand:C(0xd8c9a0),grassA:C(0x4d7c33),grassB:C(0x7aa843),
+  fern:C(0x1f4a28),sinter:C(0xe8ddba),sulfur:C(0xe6c832),orange:C(0xd97a26),
+  geoGrey:C(0x9a8d78),scoria:C(0x6e5a4c),rock:C(0x7d7668),rockD:C(0x4f4a40)};
+function rotoruaPalette(x,y,z,ny,tmp){
+  const n=fbm(x*0.009+31,z*0.009);
+  tmp.copy(RP.grassA).lerp(RP.grassB,n);
+  tmp.lerp(RP.fern,smooth(0.45,0.65,fbm(x*0.0032+17,z*0.0032))*0.8); // forest mass
+  tmp.lerp(RP.scoria,smooth(520,880,y)*0.75);            // Tarawera scoria, no snow
+  tmp.lerp(RP.rock,smooth(0.62,0.4,ny)*0.75);
+  tmp.lerp(RP.rockD,smooth(0.44,0.24,ny)*0.7);
+  for(const f of ROTORUA_FLATS){                         // sinter -> sulfur -> orange
+    const d=Math.hypot(x-f.x,z-f.z);
+    tmp.lerp(RP.geoGrey,smooth(f.r*1.05,f.r*0.7,d)*0.75);
+    tmp.lerp(RP.sinter,smooth(f.r*0.78,f.r*0.45,d)*0.92);
+    tmp.lerp(RP.sulfur,smooth(f.r*0.5,f.r*0.28,d)*0.55);
+  }
+  for(const p of ROTORUA_POOLS)
+    if(p.deep===0xc96a1e)tmp.lerp(RP.orange,smooth(p.r*1.14,p.r*1.02,Math.hypot(x-p.x,z-p.z))*0.7);
+  tmp.lerp(RP.sand,smooth(8,1.5,y)*smooth(0.35,0.75,ny));
+  tmp.lerp(RP.deep,smooth(0,-16,y));
+  return 0.88+0.22*n;
+}
+function rotoruaTreeAvoid(x,z){
+  for(const f of ROTORUA_FLATS)
+    if(Math.hypot(x-f.x,z-f.z)<f.r*0.78)return true;     // no trees on sinter
+  if(Math.hypot(x+150,z-70)<330)return true;             // gardens
+  if(z>-60&&z<280&&x>-1050&&x<850)return true;           // lakefront town strip
+  return false;
+}
+
 /* ---- map registry ---- */
 const sampleUniform=()=>[ (Math.random()-0.5)*6800,(Math.random()-0.5)*6800 ];
 const sampleFjordTrees=()=>{const z=(Math.random()-0.5)*6800;
@@ -81233,6 +81320,28 @@ const MAPS=[
      {name:'Cecil Peak',sub:'Across the water from town',x:-1780,z:-280,r:620},
      {name:'The Remarkables',sub:'Jagged schist wall — Kawarau',x:1980,z:-650,r:720},
      {name:'Head of Lake Wakatipu',sub:'Where the lake bends north',x:-520,z:-3050,r:620},
+   ]},
+ { id:'rotorua',name:'Rotorua',short:'Rotorua · Geothermal',sub:'ROTORUA · BAY OF PLENTY',
+   desc:'Steaming geothermal country — sulfur flats, milky pools and the <b>Pohutu geyser</b>, across Lake Rotorua past Mokoia Island to <b>Mount Tarawera</b>. Geography compressed and stylized for one flight.',
+   height:rotoruaH,palette:rotoruaPalette,props:rotoruaProps,
+   spawn:{x:-250,y:238,z:2150,yaw:Math.PI-0.15},bounds:3450,ceil:1750,waterY:0,
+   fog:0xdfe8dd,fogD:0.000105,sun:[0.55,0.62,-0.35],sunColor:0xfff3da,sunI:3.0,
+   hemiSky:0xcfe4ec,hemiGround:0x3a4a2c,exposure:1.13,
+   skyHorizon:[0.88,0.91,0.88],skyZenith:[0.27,0.55,0.83],
+   water:{type:'plane+discs',y:0,deep:0x14555a,shallow:0x3d8f7a,sky:0xa8d4d8,foamMode:1,
+          foamC:[0,-1300],foamR:[1900,1150],discs:ROTORUA_POOLS},
+   trees:{count:6400,minH:4,maxH:430,maxSlope:17,hue:[0.30,0.37],sat:0.44,light:[0.42,0.74],
+          scale:[1.1,2.5],patch:0.28,sample:sampleUniform,avoid:rotoruaTreeAvoid},
+   rocks:{count:380,minH:-4,maxH:520,color:0x8a7f6a,sample:sampleUniform},
+   boat:{route:[[-700,-520],[150,-430],[980,-900],[520,-1620],[-520,-1520]],
+         loop:true,speed:8,scale:1.2},
+   landmarks:[
+     {name:'Champagne Pool',sub:'Orange-rimmed hot spring, Wai-O-Tapu',x:-650,z:1450,r:380},
+     {name:'Pohutu Geyser',sub:'Whakarewarewa — erupts up to 30 m',x:150,z:950,r:380},
+     {name:'Whakarewarewa Redwoods',sub:'Towering Californian redwood forest',x:1050,z:550,r:480},
+     {name:'Government Gardens',sub:'Tudor bath house on the lakefront',x:-150,z:70,r:420},
+     {name:'Mokoia Island',sub:'Island in Lake Rotorua — Hinemoa swam here',x:350,z:-1050,r:520},
+     {name:'Mount Tarawera',sub:'Volcano of the 1886 eruption — 1,111 m',x:1750,z:-2600,r:760},
    ]},
 ];
 let currentMap=MAPS[0];
@@ -81428,13 +81537,25 @@ function buildWorld(map){
   waterUniforms.uFogD.value=map.fogD;waterUniforms.uFoamMode.value=w.foamMode;
   if(w.foamC){waterUniforms.uFoamC.value.set(w.foamC[0],w.foamC[1]);
               waterUniforms.uFoamR.value.set(w.foamR[0],w.foamR[1]);}
-  if(w.type==='plane'){
+  if(w.type==='plane'||w.type==='plane+discs'){
     const geo=new THREE.PlaneGeometry(9800,9800,48,48);geo.rotateX(-Math.PI/2);
     const mesh=new THREE.Mesh(geo,waterMat);mesh.position.y=w.y;worldGroup.add(mesh);
-  }else{
+  }
+  if(w.discs){
     for(const d of w.discs){
+      let mat=waterMat;
+      if(d.deep!==undefined){   // own colours (geothermal pools): clone + rebind refs
+        mat=waterMat.clone();
+        mat.uniforms.uDeep.value.set(d.deep);
+        mat.uniforms.uShallow.value.set(d.shallow);
+        mat.uniforms.uSky.value.set(d.sky);
+        mat.uniforms.uCam.value=camera.position;
+        mat.uniforms.uSun.value=SUN;
+        mat.uniforms.uFoamMode.value=3;
+        fallsMats.push(mat);     // keeps uTime ticking like the falls
+      }
       const geo=new THREE.CircleGeometry(d.r*1.06,36);geo.rotateX(-Math.PI/2);
-      const mesh=new THREE.Mesh(geo,waterMat);mesh.position.set(d.x,d.y,d.z);
+      const mesh=new THREE.Mesh(geo,mat);mesh.position.set(d.x,d.y,d.z);
       worldGroup.add(mesh);
     }
   }
@@ -81450,6 +81571,7 @@ function buildWorld(map){
       const slope=Math.abs(map.height(x+9,z)-h)+Math.abs(map.height(x,z+9)-h);
       if(slope>T.maxSlope)continue;
       if(fbm(x*0.004+9,z*0.004)<T.patch)continue;
+      if(T.avoid&&T.avoid(x,z))continue;
       const sc=T.scale[0]+Math.random()*(T.scale[1]-T.scale[0]);
       e.set((Math.random()-0.5)*0.07,Math.random()*Math.PI*2,(Math.random()-0.5)*0.07);
       q.setFromEuler(e);
@@ -81699,6 +81821,120 @@ function queenstownProps(group){
       900+Math.random()*700,100+Math.random()*90,0.07+Math.random()*0.07);
 }
 
+
+function rotoruaProps(group){
+  /* sinter terraces under the pools */
+  const terraceM=new THREE.MeshStandardMaterial({color:0xe8ddba,roughness:1});
+  for(const f of ROTORUA_FLATS){
+    const t=new THREE.Mesh(new THREE.CircleGeometry(f.r*0.62,34),terraceM);
+    t.rotation.x=-Math.PI/2;t.position.set(f.x,f.y+0.8,f.z);group.add(t);
+  }
+  /* Pohutu geyser cone + smaller vent cones */
+  const coneM=new THREE.MeshStandardMaterial({color:0xd9cba4,roughness:1,flatShading:true});
+  const pohutu=new THREE.Mesh(new THREE.ConeGeometry(58,46,9),coneM);
+  pohutu.position.set(150,29+20,950);group.add(pohutu);
+  for(const [vx,vz,vr,vh] of [[-420,1280,30,20],[520,1120,26,17],[-880,900,24,15],[80,720,20,13]]){
+    const c=new THREE.Mesh(new THREE.ConeGeometry(vr,vh,8),coneM);
+    c.position.set(vx,rotoruaH(vx,vz)+vh/2-3,vz);group.add(c);
+  }
+  /* steam: Pohutu plume tallest, vents across the valley */
+  const steam=(x,z,baseY,n,scale,rise)=>{
+    for(let i=0;i<n;i++){
+      const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,transparent:true,
+        opacity:0.34,depthWrite:false,color:0xf6faf6}));
+      const sc=scale*(0.75+Math.random()*0.55);
+      s.scale.set(sc,sc*1.3,1);
+      s.position.set(x+(Math.random()-0.5)*36,baseY+26,z+(Math.random()-0.5)*36);
+      s.userData.steam={baseY:baseY+22,rise:rise*(0.8+Math.random()*0.45),
+        speed:0.04+Math.random()*0.035,phase:Math.random()};
+      mistSprites.push(s);group.add(s);
+    }
+  };
+  steam(150,950,72,8,215,470);                            // Pohutu plume
+  steam(-650,1450,36,5,150,280);                          // Champagne Pool
+  for(const [vx,vz] of [[-180,1180],[620,1320],[-1050,1050],[420,700],
+                        [-420,1280],[520,1120],[-880,900],[80,720],[245,865]])
+    steam(vx,vz,rotoruaH(vx,vz),3,115,230);
+  /* Whakarewarewa redwoods: tall dark trunks on the eastern hill */
+  {
+    const COUNT=850;
+    const reds=new THREE.InstancedMesh(treeGeo,treeMat,COUNT);
+    const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),c=new THREE.Color();
+    let placed=0,guard=0;
+    while(placed<COUNT&&guard++<COUNT*24){
+      const a=Math.random()*Math.PI*2,rr=Math.pow(Math.random(),0.6)*680;
+      const x=1050+Math.cos(a)*rr,z=550+Math.sin(a)*rr*0.85,h=rotoruaH(x,z);
+      if(h<8||h>430)continue;
+      if(rotoruaTreeAvoid(x,z))continue;
+      const sxz=1.5+Math.random()*1.1,sy=3.6+Math.random()*2.6;
+      e.set((Math.random()-0.5)*0.04,Math.random()*Math.PI*2,(Math.random()-0.5)*0.04);
+      q.setFromEuler(e);
+      m.compose(new THREE.Vector3(x,h-0.4,z),q,new THREE.Vector3(sxz,sy,sxz));
+      reds.setMatrixAt(placed,m);
+      c.setHSL(0.32+Math.random()*0.05,0.42,0.30+Math.random()*0.2);
+      reds.setColorAt(placed,c);placed++;
+    }
+    reds.count=placed;reds.instanceMatrix.needsUpdate=true;
+    if(reds.instanceColor)reds.instanceColor.needsUpdate=true;
+    group.add(reds);
+  }
+  /* Government Gardens: Tudor-style bath house + manicured beds */
+  {
+    const g=new THREE.Group();
+    const wallM=new THREE.MeshStandardMaterial({color:0xf0ead8,roughness:0.85});
+    const timberM=new THREE.MeshStandardMaterial({color:0x3d2f24,roughness:0.9});
+    const roofM=new THREE.MeshStandardMaterial({color:0x5a4a3a,roughness:0.9});
+    const hall=new THREE.Mesh(new THREE.BoxGeometry(88,24,34),wallM);
+    hall.position.y=12;g.add(hall);
+    const roofShape=new THREE.Shape();
+    roofShape.moveTo(-19,0);roofShape.lineTo(19,0);roofShape.lineTo(0,17);roofShape.closePath();
+    const roof=new THREE.Mesh(
+      new THREE.ExtrudeGeometry(roofShape,{depth:90,bevelEnabled:false}),roofM);
+    roof.rotation.y=Math.PI/2;roof.position.set(45,24,0);g.add(roof);
+    for(const sx of[-30,0,30]){                            // half-timber gables
+      const gable=new THREE.Mesh(new THREE.BoxGeometry(15,26,36),wallM);
+      gable.position.set(sx,13,0);g.add(gable);
+      const trim=new THREE.Mesh(new THREE.BoxGeometry(16,3,37),timberM);
+      trim.position.set(sx,25,0);g.add(trim);
+    }
+    const tower=new THREE.Mesh(new THREE.BoxGeometry(14,44,14),wallM);
+    tower.position.set(0,22,0);g.add(tower);
+    const spire=new THREE.Mesh(new THREE.ConeGeometry(11,20,4),roofM);
+    spire.position.set(0,54,0);spire.rotation.y=Math.PI/4;g.add(spire);
+    g.scale.setScalar(1.45);g.position.set(-150,rotoruaH(-150,70),70);g.rotation.y=0.12;group.add(g);
+    const bedCols=[0xa8434f,0xd8d2c0,0xc9a83a,0x6e5a86];
+    for(let i=0;i<16;i++){
+      const bx=-150+(i%4-1.5)*95,bz=185+Math.floor(i/4)*44;
+      const bed=new THREE.Mesh(new THREE.BoxGeometry(46,2.0,20),
+        new THREE.MeshStandardMaterial({color:bedCols[i%4],roughness:0.95}));
+      bed.position.set(bx,rotoruaH(bx,bz)+1.1,bz);group.add(bed);
+    }
+  }
+  /* lakefront town blocks either side of the gardens */
+  {
+    const COUNT=190;
+    const town=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),
+      new THREE.MeshStandardMaterial({roughness:0.85}),COUNT);
+    const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),c=new THREE.Color();
+    let placed=0,guard=0;
+    while(placed<COUNT&&guard++<COUNT*30){
+      const x=-1050+Math.random()*1900,z=90+Math.random()*300,h=rotoruaH(x,z);
+      if(h<3||h>90||Math.hypot(x+150,z-70)<330)continue;
+      const w=14+Math.random()*20,d=14+Math.random()*20,ht=8+Math.random()*17;
+      e.set(0,(Math.random()-0.5)*0.4,0);q.setFromEuler(e);
+      m.compose(new THREE.Vector3(x,h+ht/2-2,z),q,new THREE.Vector3(w,ht,d));
+      town.setMatrixAt(placed,m);
+      c.setHSL(0.06+Math.random()*0.6,0.14+Math.random()*0.2,0.48+Math.random()*0.22);
+      town.setColorAt(placed,c);placed++;
+    }
+    town.count=placed;town.instanceMatrix.needsUpdate=true;
+    if(town.instanceColor)town.instanceColor.needsUpdate=true;
+    group.add(town);
+  }
+  mistBand(group,200,420,-700,1700,150,0.09);             // lake haze
+  mistBand(group,-500,300,900,1300,120,0.08);             // valley steam haze
+}
+
 /* ================= ambient boat (shared, per-map route) ================= */
 const boat=new THREE.Group();
 {
@@ -81928,7 +82164,7 @@ addEventListener('keydown',e=>{keys[e.code]=true;
   if(e.code==='KeyM')toggleMode();
   if(e.code==='KeyX')resetFlight();
   if(e.code==='KeyN')openMaps();
-  const digit=/^Digit([1-5])$/.exec(e.code);
+  const digit=/^Digit([1-6])$/.exec(e.code);
   if(digit){openMaps();applyMap(Number(digit[1])-1);}
   if(['ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();});
 addEventListener('keyup',e=>keys[e.code]=false);
