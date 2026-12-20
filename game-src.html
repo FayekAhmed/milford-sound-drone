@@ -116,6 +116,10 @@
 body.flying:not(.picker-open) #rain{display:block}
 @media(max-width:560px){body:not(.rotated) #rain{top:calc(var(--sat) + 101px)}}
 #rain[aria-pressed=true]{background:#37697bdb}
+#fsbtn2{margin-top:10px;background:rgba(6,22,24,.6);border:1px solid rgba(255,255,255,.28);color:#eef6f4;border-radius:999px;padding:10px 26px;font-size:12px;font-weight:700;letter-spacing:.14em;cursor:pointer;backdrop-filter:blur(8px)}
+#fsbtn2:active,.btn[aria-pressed=true]{background:rgba(38,90,86,.8)}
+#fshint{display:none;position:absolute;z-index:30;left:50%;bottom:calc(var(--sab) + 78px);transform:translateX(-50%);width:min(440px,calc(100% - 32px));text-align:center;font-size:13px;line-height:1.55;pointer-events:auto;cursor:pointer}
+#fshint b{color:#7fe3c0}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -139,7 +143,9 @@ body.flying:not(.picker-open) #rain{display:block}
   <button class="btn" id="cambtn">CAMERA · CHASE</button>
   <button class="btn" id="modebtn">MODE · ACRO</button>
   <button class="btn" id="resetbtn">RESET</button>
+  <button class="btn" id="fsbtn" type="button" aria-pressed="false" aria-label="Toggle fullscreen">⛶ FULLSCREEN</button>
 </div>
+<div class="hud panel" id="fshint" role="status"></div>
 <div class="hud panel" id="crash"><div class="big">Crashed</div><div class="small">Motors stopped. Recover level, back at hover throttle.</div><button id="respawnbtn" type="button">RESPAWN</button></div>
 <button type="button" id="rain" aria-pressed="false">RAIN</button>
 <button id="rotatebtn" type="button" aria-label="Rotate screen">ROTATE</button>
@@ -154,6 +160,7 @@ body.flying:not(.picker-open) #rain{display:block}
      <b>M</b> mode · <b>1–6</b> maps · <b>X</b> reset</p>
   <p id="turnhint" style="margin-top:8px"><b>Turn your phone sideways</b> for full-screen landscape.</p>
   <button id="flybtn">ARM · TAKE OFF</button>
+  <button id="fsbtn2" type="button" aria-pressed="false" aria-label="Toggle fullscreen">⛶ FULLSCREEN</button>
 </div>
 </div><!-- /stage -->
 
@@ -213,6 +220,75 @@ document.getElementById('rotatebtn').addEventListener('click',()=>{
   rotateOverride=!rotated;applyLayout();
 });
 applyLayout();
+
+/* ================= fullscreen =================
+   Explicit toggle on the arm screen + in-flight HUD. Standard API with
+   webkit prefix (older Safari/iPad). iPhone Safari has NO element
+   fullscreen API, so there the button shows the honest path instead of
+   dying silently: the stage already fills 100dvh and rotates sideways;
+   true chrome-free fullscreen on iPhone = Share -> Add to Home Screen,
+   then launch from the icon. */
+const fsButtons=[document.getElementById('fsbtn'),document.getElementById('fsbtn2')];
+const fsHint=document.getElementById('fshint');
+let fsHintT=0;
+const fsElement=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
+const fsSupported=()=>!!(document.documentElement.requestFullscreen||
+  document.documentElement.webkitRequestFullscreen);
+function updateFsButtons(){
+  const on=!!fsElement();
+  for(const b of fsButtons){
+    b.textContent=on?'⛶ EXIT FULL':'⛶ FULLSCREEN';
+    b.setAttribute('aria-pressed',String(on));
+  }
+}
+function lockLandscape(){
+  try{
+    const q=screen.orientation&&screen.orientation.lock&&
+      screen.orientation.lock('landscape');
+    if(q&&q.catch)q.catch(()=>{});
+  }catch(_){/* unsupported (iOS) — rotated stage is the fallback */}
+}
+function showFsHint(){
+  fsHint.innerHTML='<b>iPhone:</b> Safari has no fullscreen button API. '+
+    'The game already fills the screen — <b>turn sideways</b> for landscape. '+
+    'For true chrome-free fullscreen: <b>Share → Add to Home Screen</b>, '+
+    'then open it from the home-screen icon. (Tap to dismiss)';
+  fsHint.style.display='block';
+  clearTimeout(fsHintT);
+  fsHintT=setTimeout(()=>{fsHint.style.display='none';},9000);
+  try{window.scrollTo(0,1);}catch(_){/* chrome-collapse trick, best effort */}
+  scheduleLayout();
+}
+fsHint.addEventListener('click',()=>{fsHint.style.display='none';});
+function enterFullscreen(showHintOnFail){
+  if(fsElement())return;
+  const el=document.documentElement;
+  const req=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(!req){if(showHintOnFail)showFsHint();return;}
+  const fail=()=>{if(showHintOnFail)showFsHint();};
+  try{
+    // navigationUI:'hide' where accepted; some engines throw on options.
+    let p;
+    try{p=req.call(el,{navigationUI:'hide'});}
+    catch(_){p=req.call(el);}
+    if(p&&p.then)p.then(lockLandscape).catch(fail);
+    else lockLandscape();
+  }catch(_){fail();}
+}
+function exitFullscreen(){
+  const ex=document.exitFullscreen||document.webkitExitFullscreen;
+  if(!ex)return;
+  try{const p=ex.call(document);if(p&&p.catch)p.catch(()=>{});}catch(_){}
+}
+function toggleFullscreen(){
+  if(fsElement())exitFullscreen();
+  else enterFullscreen(true);
+}
+for(const b of fsButtons)b.addEventListener('click',toggleFullscreen);
+for(const ev of ['fullscreenchange','webkitfullscreenchange'])
+  document.addEventListener(ev,()=>{updateFsButtons();scheduleLayout();
+    if(fsElement())lockLandscape();});
+updateFsButtons();
 
 /* ================= world shape (meters) =================
    One engine, many maps. Each map is data + a heightfield + a palette +
@@ -2877,19 +2953,12 @@ document.getElementById('flybtn').addEventListener('click',()=>{
   }
   toast(currentMap.short+' · '+state.mode.toUpperCase(),
     'Throttle at hover 45% — sticks command rate');
-  // Progressive enhancement only: where the host allows it (not the iOS
-  // webview), go fullscreen and lock landscape. Every failure is silent —
-  // the rotated stage is the real landscape path.
-  if(firstArm&&coarsePointer()&&!document.fullscreenElement){
-    const lock=()=>{try{
-      const q=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');
-      if(q&&q.catch)q.catch(()=>{});
-    }catch(_){/* unsupported */}};
-    try{
-      const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
-      if(p&&p.then)p.then(lock).catch(lock);else lock();
-    }catch(_){lock();}
-  }
+  // Auto-fullscreen on first ARM (touch only), silent on failure — the
+  // explicit FULLSCREEN buttons are the primary path and show the iPhone
+  // hint. Skipped if the pilot already went fullscreen from the arm
+  // screen, so it never double-triggers or toggles back off.
+  if(firstArm&&coarsePointer()&&fsSupported()&&!fsElement())
+    enterFullscreen(false);
 });
 
 /* ---- attitude helpers. Body frame: +X left wing, +Y up, +Z nose. ---- */
@@ -3109,6 +3178,9 @@ window.__game={
   openMaps,
   consts:{HOVER_THR,TMAX,MAX_RATE_DEG:450,EXPO,DRAG_H,DRAG_V},
   get rotated(){return rotated;},
+  get fullscreen(){return !!fsElement();},
+  get fullscreenSupported(){return fsSupported();},
+  toggleFullscreen,
   get stageSize(){return [stageW,stageH];},
   get camYaw(){return camYaw;},
   get camPitch(){return camPitch;},
